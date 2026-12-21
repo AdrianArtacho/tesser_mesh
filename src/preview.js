@@ -6,7 +6,7 @@
   let labels = true, custom = null, last = performance.now(), paths = [];
   const hints = [
     'Hold a cell. Velocity controls how brightly it lights.',
-    'Pitch selects a band along the arrow. Hold to light it. Velocity sets brightness.',
+    'Hold a band parallel to the arrow. Pitch selects its position and velocity sets brightness.',
     'Each step spreads one edge farther. Velocity sets the maximum number of rings.',
     'Velocity sets the number of steps. Set Seed to zero for a fresh walk every time.',
     'Velocity sets the direction clockwise from the right. The ray follows connected cells.',

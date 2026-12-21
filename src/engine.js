@@ -24,13 +24,21 @@ const Gestures = ((Mesh) => {
   function heading({mode,direction},velocity) {
     if (!directional(mode)) return null;
     if (direction != null) return direction;
+    if (mode === 1) return 90;
     if (mode === 4) return angle(velocity);
     return mode === 3 ? null : 0;
   }
 
+  function gestureBands(mesh,settings) {
+    // Column's arrow runs along the lit band. Pitch selects across it.
+    // Sweep's arrow points along the direction of travel.
+    const degrees = heading(settings);
+    return Mesh.bandsAlong(mesh,settings.mode === 1 ? (degrees+270)%360 : degrees);
+  }
+
   function pitchForCell(mesh,note,settings) {
     if (settings.mode !== 1 && settings.mode !== 5) return note;
-    const bands = Mesh.bandsAlong(mesh,heading(settings));
+    const bands = gestureBands(mesh,settings);
     const index = bands.findIndex(band => band.includes(note));
     return Math.floor((index+0.5)*128/bands.length);
   }
@@ -126,13 +134,13 @@ const Gestures = ((Mesh) => {
 
   function plan(mesh,pitch,velocity,settings) {
     const {mode,seed} = settings;
-    const degrees = heading(settings,velocity);
     if (mode === 1 || mode === 5) {
-      const bands = Mesh.bandsAlong(mesh,degrees);
+      const bands = gestureBands(mesh,settings);
       const index = Mesh.bandAt(mesh,pitch,bands);
       return mode === 1 ? [bands[index]] : bands.slice(index).filter(b => b.length);
     }
     if (!mesh.byNote.has(pitch)) return [];
+    const degrees = heading(settings,velocity);
     switch (mode) {
       case 0: return [[pitch]];
       case 2: return ripple(mesh,pitch,reach(velocity));

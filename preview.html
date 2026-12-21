@@ -50,6 +50,7 @@ hr{border:none;border-top:1px solid var(--line);margin:0}
 #status{color:var(--lit);font-size:13px}
 #status:empty{display:none}
 footer{padding:16px 0}
+footer a{color:var(--mint);text-underline-offset:3px}
 #edit[aria-pressed=true]{background:var(--lit);border-color:var(--lit)}
 @media(max-width:850px){section{grid-template-columns:1fr}#canvas{height:min(68vw,480px)}aside{border-top:1px solid var(--line);border-left:none}article,aside{padding:16px}#hint{min-height:0}header{margin-bottom:15px}}
 </style>
@@ -96,7 +97,11 @@ footer{padding:16px 0}
     <div class="action"><button id="play" class="main">Play</button><button id="clear">Blackout</button></div>
   </aside>
 </section>
-<footer><span id="guide">Click a cell to play · Shift-click to inspect</span><span id="count"></span></footer>
+<footer>
+  <span id="guide">Click a cell to play · Shift-click to inspect</span>
+  <span id="count"></span>
+  <a href="https://github.com/AdrianArtacho/tesser_mesh#readme" target="_blank" rel="noopener noreferrer">Live device &amp; MIDI guide ↗</a>
+</footer>
 </main>
 <script src="src/mesh.js"></script>
 <script src="src/engine.js"></script>

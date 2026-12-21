@@ -15,8 +15,13 @@ function editor(data) {
 
 if (require.main === module) {
   const [out,file] = process.argv.slice(2);
-  if (!out || !out.endsWith('.html')) throw new Error('Usage: node tools/editor.js new-editor.html [layout.json]');
-  const data = file ? JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')) : null;
-  fs.writeFileSync(out,editor(data),{flag:'wx'});
+  if (out === undefined) {
+    // The Pages entry point always starts with the stock grid.
+    fs.writeFileSync(path.join(__dirname,'../index.html'),editor());
+  } else {
+    if (!out.endsWith('.html')) throw new Error('Usage: node tools/editor.js [new-editor.html [layout.json]]');
+    const data = file ? JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')) : null;
+    fs.writeFileSync(out,editor(data),{flag:'wx'});
+  }
 }
 module.exports = editor;

@@ -13,15 +13,16 @@ const grid = Mesh.compile({grid:[3,3,36]});
 
 test('one CC steers all four gestures clockwise, independently of velocity and mode changes', () => {
   const p = new G.Player(grid,()=>{});
-  for (const [cc,target,band] of [[0,41,[36,39,42]],[32,43,[36,37,38]],
-      [64,39,[38,41,44]],[96,37,[42,43,44]]]) {
+  const left = [36,39,42], top = [36,37,38], right = [38,41,44], bottom = [42,43,44];
+  for (const [cc,target,column,sweep] of [[0,41,bottom,left],[32,43,left,top],
+      [64,39,top,right],[96,37,right,bottom]]) {
     p.control(25,cc);
     assert.equal(p.settings.direction,cc*360/128);
     for (const mode of [1,3,4,5]) {
       p.control(20,mode);
       for (const velocity of [1,97,127]) {
         const frames = G.plan(grid,mode === 1 || mode === 5 ? 0 : 40,velocity,p.settings);
-        if (mode === 1 || mode === 5) assert.deepEqual(frames[0],band);
+        if (mode === 1 || mode === 5) assert.deepEqual(frames[0],mode===1 ? column : sweep);
         else assert.deepEqual(frames[1],[target]);
         if (mode === 3) assert.equal(frames.length,G.reach(velocity)+1);
       }
@@ -42,7 +43,7 @@ test('one CC steers all four gestures clockwise, independently of velocity and m
 test('rotated bands preserve the selected cell, pitch extremes, diagonals and symmetry', () => {
   const rectangle = Mesh.compile({grid:[4,2,36]});
   assert.deepEqual(G.plan(rectangle,0,1,{mode:5,direction:90}),[[36,37,38,39],[40,41,42,43]]);
-  assert.deepEqual(G.plan(rectangle,127,1,{mode:1,direction:270}),[[36,37,38,39]]);
+  assert.deepEqual(G.plan(rectangle,127,1,{mode:1,direction:270}),[[36,40]]);
   assert.deepEqual(G.plan(rectangle,0,1,{mode:5,direction:45}),[[36],[37,40],[38,41],[39,42],[43]]);
   const rooms = Mesh.compile(require('../examples/two-rooms.mesh.json'));
   for (const mesh of [rectangle,rooms]) {
@@ -55,6 +56,19 @@ test('rotated bands preserve the selected cell, pitch extremes, diagonals and sy
         const pitch = G.pitchForCell(mesh,c.note,settings);
         assert.ok(G.plan(mesh,pitch,1,settings)[0].includes(c.note));
       }
+    }
+  }
+});
+
+test('Column is parallel to the arrow for MIDI and mouse input, including both diagonals', () => {
+  assert.equal(G.heading({mode:1}),90);
+  assert.deepEqual(G.plan(grid,0,96,{mode:1}),[[36,39,42]]);
+  for (const [direction,expected] of [[0,[39,40,41]],[45,[36,40,44]],[90,[37,40,43]],[135,[38,40,42]]]) {
+    for (const angle of [direction,direction+180]) {
+      const s = {mode:1,direction:angle};
+      const pitch = G.pitchForCell(grid,40,s);
+      assert.deepEqual(G.plan(grid,pitch,96,s),[expected]);
+      assert.deepEqual(G.plan(grid,64,96,s),[expected]);
     }
   }
 });

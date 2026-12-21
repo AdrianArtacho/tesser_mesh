@@ -122,10 +122,29 @@ const ink = [0.055,0.082,0.106], panel = [0.135,0.18,0.218], textColor = [0.92,0
 const mint = [0.46,0.89,0.76], quiet = [0.61,0.69,0.74], warm = [1,0.79,0.39];
 const fields = ['rate','trail','level','seed','velocity'];
 const fieldNames = ['Step  21','Trail  22','Level  23','Seed  24','Test vel'];
-const hints = ['Hold a note to light its cell','Pitch selects the band to hold',
+const hints = ['Hold a note to light its cell','Hold a band parallel to the arrow',
   'Velocity sets the number of rings','Velocity sets the number of steps',
   'Velocity sets the angle clockwise','Pitch selects the starting band'];
 const dial = {x:556,y:116,r:16};
+const editorButton = {x:497,y:5,w:95,h:21};
+let overEditor = false;
+function onEditor(x,y) {
+  const b = editorButton;
+  return x>=b.x && x<b.x+b.w && y>=b.y && y<b.y+b.h;
+}
+function drawEditorButton() {
+  const {x,y,w,h} = editorButton;
+  const color = overEditor ? ink : mint;
+  rect(x,y,w,h,overEditor ? mint : panel);
+  label('Layout editor',x+39,y+14,11,color,true);
+  g.set_line_width(1.3);
+  g.move_to(x+77,y+14);
+  g.line_to(x+84,y+7);
+  g.move_to(x+77,y+7);
+  g.line_to(x+84,y+7);
+  g.line_to(x+84,y+14);
+  g.stroke();
+}
 function rect(x,y,w,h,color) {
   g.set_source_rgba(...color,1);
   g.rectangle(x,y,w,h);
@@ -189,8 +208,12 @@ function paint() {
     g.stroke();
   }
   label('TESSER  /  MESH',216,20,12,mint);
-  label(mesh.name.slice(0,18)+'   ·   '+mesh.cells.length,343,20,11,textColor);
-  label(Math.round(player.bpm)+' bpm',558,20,10,quiet,true);
+  g.set_font_size(11);
+  let name = mesh.name;
+  while (name && g.text_measure(name+'…')[0]>80) name = name.slice(0,-1);
+  label(name+(name===mesh.name ? '' : '…')+'  ·  '+mesh.cells.length,327,20,11,textColor);
+  label(Math.round(player.bpm)+' bpm',466,20,10,quiet,true);
+  drawEditorButton();
   Gestures.modes.forEach((mode,i) => {
     const x = 216+63*i;
     rect(x,31,60,23,i === s.mode ? mint : panel);
@@ -227,19 +250,25 @@ function cellAt(x,y) {
 function onidle(x,y) {
   const value = x<210 ? cellAt(x,y) : null;
   const over = x>=520 && x<592 && y>=80 && y<=156;
-  if (hover !== value || overDial !== over) {
+  const editor = onEditor(x,y);
+  if (hover !== value || overDial !== over || overEditor !== editor) {
     hover = value;
     overDial = over;
+    overEditor = editor;
     mgraphics.redraw();
   }
 }
 function onidleout() {
   hover = null;
   overDial = false;
+  overEditor = false;
   mgraphics.redraw();
 }
 function onclick(x,y,button,cmd,shift) {
-  if (x<210) {
+  if (onEditor(x,y)) {
+    max.message('launchbrowser','https://adrianartacho.github.io/tesser_mesh/');
+    return;
+  } else if (x<210) {
     const c = player.mesh.byNote.get(cellAt(x,y));
     if (!c) return;
     pressed = Gestures.pitchForCell(player.mesh,c.note,player.settings);

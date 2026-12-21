@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tesser_mesh · Layout editor</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0e151b;--panel:#19242c;--line:#35434d;--ink:#f3f5f4;--muted:#a9bac2;--lit:#ffcf77;--mint:#89eaca;font:15px/1.45 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{max-width:1180px;margin:auto;padding:clamp(16px,3vw,40px)}
+header,.toolbar,.row,footer,.between{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.between,footer{justify-content:space-between}
+header{margin-bottom:26px}
+h1{font-size:23px;margin:0;font-weight:600;letter-spacing:-.7px} h1 span{color:var(--mint)}
+p{margin:0;color:var(--muted)}
+small,output,footer, .mono{font:12px/1.45 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+small,footer{color:var(--muted)}
+button,select{color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:7px;cursor:pointer;padding:9px 13px;font:inherit;font-size:14px}
+button:hover,select:hover{border-color:var(--mint)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+button[aria-pressed=true],button.main{background:var(--mint);color:var(--bg);border-color:var(--mint);font-weight:550}
+button:disabled{opacity:.5;cursor:default}
+section{display:grid;grid-template-columns:minmax(0,1fr) 344px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+article,aside{padding:22px;display:flex;flex-direction:column;gap:18px;min-width:0}
+article{background:#101a21;justify-content:space-between;align-items:stretch}
+aside{border-left:1px solid var(--line);background:#151f27}
+#title{font-size:18px;font-weight:500;overflow-wrap:anywhere}
+#canvas{height:clamp(350px,57vh,620px);width:100%;touch-action:none;user-select:none;display:block}
+polygon{cursor:pointer;stroke:#101a21;stroke-width:2.6px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+polygon:hover,polygon:focus-visible{stroke:var(--mint);outline:none}
+text{pointer-events:none;text-anchor:middle;dominant-baseline:central;font-family:ui-monospace,Menlo,monospace;fill:#9db1bd}
+#detail{color:var(--mint);overflow-wrap:anywhere;min-height:20px}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#hint{font-size:14px;min-height:42px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
+.field{display:grid;grid-template-columns:90px 1fr 58px;align-items:center;gap:8px}
+input[type=range]{accent-color:var(--mint);margin:0;width:100%;cursor:pointer}
+#heading{display:grid;gap:7px}
+#heading.inactive{opacity:.65}
+#heading small{margin-left:6px}
+#auto{font-size:12px;padding:4px 10px}
+.compass{display:grid;grid-template-columns:42px minmax(0,1fr) 68px;gap:12px;align-items:center}
+#dial{width:42px;height:42px;cursor:crosshair;touch-action:none;user-select:none;color:var(--mint)}
+#anglebox{display:flex;align-items:center;justify-content:center;gap:1px;color:var(--lit);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 3px}
+#degrees{font:inherit;text-align:right;background:none;color:inherit;border:0;width:44px;padding:0}
+output{color:var(--lit);text-align:right}
+.action{margin-top:auto;display:flex;gap:8px}
+.action button:first-child{flex:1}
+hr{border:none;border-top:1px solid var(--line);margin:0}
+#status{color:var(--lit);font-size:13px}
+#status:empty{display:none}
+footer{padding:16px 0}
+footer a{color:var(--mint);text-underline-offset:3px}
+#edit[aria-pressed=true]{background:var(--lit);border-color:var(--lit)}
+@media(max-width:850px){section{grid-template-columns:1fr}#canvas{height:min(68vw,480px)}aside{border-top:1px solid var(--line);border-left:none}article,aside{padding:16px}#hint{min-height:0}header{margin-bottom:15px}}
+</style>
+<main>
+<script>window.deviceTemplate={"patcher":{"fileversion":1,"appversion":{"major":9,"minor":1,"revision":5,"architecture":"x64","modernui":1},"classnamespace":"box","rect":[80,80,725,575],"openrect":[0,0,600,169],"devicewidth":600,"openinpresentation":1,"default_fontsize":12,"title":"tesser_mesh","description":"Play spatial gestures on a MIDI-addressed mesh.","boxes":[{"box":{"id":"input","maxclass":"newobj","patching_rect":[24,20,50,22],"numinlets":1,"numoutlets":1,"outlettype":["int"],"text":"midiin"}},{"box":{"id":"parse","maxclass":"newobj","patching_rect":[24,55,105,22],"numinlets":1,"numoutlets":8,"outlettype":["","","","int","int","","int",""],"text":"midiparse"}},{"box":{"id":"notes","maxclass":"newobj","patching_rect":[24,94,92,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"prepend note"}},{"box":{"id":"cc","maxclass":"newobj","patching_rect":[122,94,107,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"prepend control"}},{"box":{"id":"init","maxclass":"newobj","patching_rect":[250,55,80,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"loadmess 1"}},{"box":{"id":"timer","maxclass":"newobj","patching_rect":[250,94,78,22],"numinlets":2,"numoutlets":1,"outlettype":["bang"],"text":"qmetro 12"}},{"box":{"id":"live","maxclass":"newobj","patching_rect":[363,20,98,22],"numinlets":1,"numoutlets":3,"outlettype":["bang","int","int"],"text":"live.thisdevice"}},{"box":{"id":"song","maxclass":"message","patching_rect":[363,54,94,22],"numinlets":2,"numoutlets":1,"outlettype":[""],"text":"path live_set"}},{"box":{"id":"path","maxclass":"newobj","patching_rect":[363,88,84,22],"numinlets":1,"numoutlets":3,"outlettype":["","",""],"text":"live.path"}},{"box":{"id":"id0","maxclass":"newobj","patching_rect":[363,122,50,22],"numinlets":1,"numoutlets":2,"outlettype":["bang","list"],"text":"t b l"}},{"box":{"id":"property0","maxclass":"message","patching_rect":[363,155,130,22],"numinlets":2,"numoutlets":1,"outlettype":[""],"text":"property tempo"}},{"box":{"id":"watch0","maxclass":"newobj","patching_rect":[363,188,128,22],"numinlets":2,"numoutlets":2,"outlettype":["",""],"text":"live.observer","saved_object_attributes":{"_persistence":0}}},{"box":{"id":"update0","maxclass":"newobj","patching_rect":[363,220,117,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"prepend tempo"}},{"box":{"id":"id1","maxclass":"newobj","patching_rect":[518,122,50,22],"numinlets":1,"numoutlets":2,"outlettype":["bang","list"],"text":"t b l"}},{"box":{"id":"property1","maxclass":"message","patching_rect":[518,155,130,22],"numinlets":2,"numoutlets":1,"outlettype":[""],"text":"property is_playing"}},{"box":{"id":"watch1","maxclass":"newobj","patching_rect":[518,188,128,22],"numinlets":2,"numoutlets":2,"outlettype":["",""],"text":"live.observer","saved_object_attributes":{"_persistence":0}}},{"box":{"id":"update1","maxclass":"newobj","patching_rect":[518,220,117,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"prepend playing"}},{"box":{"id":"screen","maxclass":"v8ui","patching_rect":[24,274,600,169],"numinlets":1,"numoutlets":3,"outlettype":["","","bang"],"presentation":1,"presentation_rect":[0,0,600,169],"border":0,"parameter_enable":0,"filename":"none","textfile":{"text":"// Plain JavaScript shared by the Max device, browser and tests.\nconst Mesh = (() => {\n  function check(condition, message) {\n    if (!condition) throw new Error(message);\n  }\n\n  function grid(cols = 8, rows = 8, first = 36) {\n    check([cols, rows, first].every(Number.isInteger) && cols > 0 && rows > 0 &&\n      first >= 0 && first + rows * cols \u003c= 128, 'Grid must fit MIDI notes 0–127');\n    const cells = [];\n    for (let y = 0; y \u003c rows; y++) {\n      for (let x = 0; x \u003c cols; x++) {\n        cells.push({note: first + cells.length, points: [[x,y],[x+1,y],[x+1,y+1],[x,y+1]]});\n      }\n    }\n    return {name: cols + ' × ' + rows, cells, columns: cols, tolerance: 0};\n  }\n\n  function polygon(note, points) {\n    check(Array.isArray(points) && points.length >= 3 && points.every(p =>\n      Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) \u003c= 1e9)),\n      'Invalid polygon at note ' + note);\n    // Area-weighted centre is invariant to extra vertices along an edge.\n    let area = 0, cx = 0, cy = 0;\n    for (let i = 0; i \u003c points.length; i++) {\n      const [x,y] = points[i], [u,v] = points[(i+1) % points.length];\n      const cross = x*v - y*u;\n      area += cross;\n      cx += (x+u)*cross;\n      cy += (y+v)*cross;\n    }\n    check(area !== 0, 'Zero area at note ' + note);\n    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);\n    return {note, points, x: cx/(3*area), y: cy/(3*area), neighbors: [],\n      left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys),\n      winding: Math.sign(area)};\n  }\n\n  function segments(cell) {\n    const edges = [];\n    cell.points.forEach((p, i, ps) => {\n      const q = ps[(i+1) % ps.length];\n      const [x,y] = cell.winding > 0 ? p : q, [u,v] = cell.winding > 0 ? q : p;\n      const len = Math.hypot(u-x,v-y);\n      if (len) edges.push({x,y,u,v,len, dx:(u-x)/len, dy:(v-y)/len});\n    });\n    return edges;\n  }\n\n  // With consistent winding a shared boundary runs in opposite directions.\n  // Compare only the overlapping span so T junctions and split edges work.\n  function matches(a,b,tol) {\n    const dot = a.dx*b.dx + a.dy*b.dy;\n    if (dot > -0.97) return false;\n    const dx = b.x-a.x, dy = b.y-a.y;\n    const start = dx*a.dx + dy*a.dy;\n    const lo = Math.max(0, start + dot*b.len), hi = Math.min(a.len, start);\n    if (hi-lo \u003c= Math.max(1e-9, Math.min(tol, 0.4*Math.min(a.len,b.len)))) return false;\n    const offset = dx*a.dy - dy*a.dx;\n    const slope = (b.dx*a.dy - b.dy*a.dx)/dot;\n    return Math.max(Math.abs(offset+(lo-start)*slope), Math.abs(offset+(hi-start)*slope)) \u003c= tol+1e-9;\n  }\n\n  function infer(cells, tol) {\n    const lines = cells.map(segments), pairs = [];\n    cells.forEach((a,i) => {\n      for (let j = 0; j \u003c i; j++) {\n        const b = cells[j];\n        if (a.right+tol \u003c b.left || a.left > b.right+tol ||\n            a.bottom+tol \u003c b.top || a.top > b.bottom+tol) continue;\n        if (lines[i].some(e => lines[j].some(f => matches(e,f,tol)))) pairs.push([b.note,a.note]);\n      }\n    });\n    return pairs;\n  }\n\n  function compile(data) {\n    check(data && typeof data === 'object', 'Expected a JSON layout');\n    if (data.grid) {\n      check(Array.isArray(data.grid) && [2,3].includes(data.grid.length), 'Expected [columns, rows, first note]');\n      data = grid(...data.grid);\n    }\n    const source = data.cells || data.keys;\n    check(Array.isArray(source) && source.length > 0 && source.length \u003c= 128, 'Expected 1–128 polygons');\n    const byNote = new Map();\n    let count = 0;\n    const cells = source.map(c => {\n      check(c && (!c.shape || c.shape === 'polygon'), 'Use polygon shapes only');\n      const n = c.note === undefined ? c.midiNote : c.note;\n      check(Number.isInteger(n) && n >= 0 && n \u003c= 127 && !byNote.has(n), 'Invalid or duplicate note ' + n);\n      count += Array.isArray(c.points) ? c.points.length : 0;\n      check(count \u003c= 4096, 'Maximum 4096 vertices');\n      const cell = polygon(n,c.points);\n      byNote.set(n,cell);\n      return cell;\n    }).sort((a,b) => a.note-b.note);\n    const minX = Math.min(...cells.map(c => c.left)), minY = Math.min(...cells.map(c => c.top));\n    const width = Math.max(...cells.map(c => c.right))-minX;\n    const height = Math.max(...cells.map(c => c.bottom))-minY;\n    const tolerance = data.tolerance === undefined ? 0.006*Math.min(width,height) : data.tolerance;\n    check(Number.isFinite(tolerance) && tolerance >= 0, 'Invalid tolerance');\n    const edges = data.edges === undefined ? infer(cells,tolerance) : data.edges;\n    check(Array.isArray(edges) && edges.length \u003c= 8128, 'Invalid edge list');\n    for (const pair of edges) {\n      check(Array.isArray(pair) && pair.length === 2 && pair.every(n => byNote.has(n)) &&\n        pair[0] !== pair[1], 'Invalid edge endpoints');\n      const [a,b] = pair.map(n => byNote.get(n));\n      if (!a.neighbors.includes(b.note)) {\n        a.neighbors.push(b.note);\n        b.neighbors.push(a.note);\n      }\n    }\n    const columns = data.columns === undefined ?\n      Math.max(1,Math.min(cells.length,Math.round(Math.sqrt(cells.length*width/height)))) : data.columns;\n    check(Number.isInteger(columns) && columns > 0 && columns \u003c= 128, 'Invalid column count');\n    const bands = Array.from({length:columns}, () => []);\n    for (const c of cells) {\n      c.neighbors.sort((a,b) => a-b);\n      c.band = Math.max(0, Math.min(columns-1,Math.floor((c.x-minX)*columns/width)));\n      bands[c.band].push(c.note);\n    }\n    const name = typeof data.name === 'string' ? data.name.slice(0,48) : 'Custom';\n    return {name, cells, byNote, bands, minX, minY, width, height};\n  }\n\n  // Save the resolved graph. No filename, background image or external lookup is needed.\n  function serialize(mesh) {\n    const edges = [];\n    for (const c of mesh.cells) {\n      for (const n of c.neighbors) if (n > c.note) edges.push([c.note,n]);\n    }\n    return {name: mesh.name, columns: mesh.bands.length,\n      cells: mesh.cells.map(({note,points}) => ({note,points})), edges};\n  }\n\n  // Project centres along the direction of travel. Use the same partition\n  // for opposite headings so a 180° turn reverses even the boundary ties.\n  function bandsAlong(mesh,degrees) {\n    if (!degrees) return mesh.bands;\n    if (degrees >= 180) return bandsAlong(mesh,degrees-180).slice().reverse();\n    const rad = degrees*Math.PI/180;\n    const dx = degrees === 90 ? 0 : Math.cos(rad), dy = Math.sin(rad);\n    const columns = mesh.bands.length;\n    const rows = Math.max(1,Math.round(columns*mesh.height/mesh.width));\n    // At 45° an N × M grid has N + M − 1 distinct diagonals.\n    const span = Math.abs(dx)*(columns-1) + dy*(rows-1);\n    const count = Math.min(128,1+Math.round(span/Math.max(Math.abs(dx),dy)));\n    const bands = Array.from({length:count},()=>[]);\n    const width = Math.abs(dx)*mesh.width + dy*mesh.height;\n    const startX = mesh.minX + (dx \u003c 0 ? mesh.width : 0);\n    for (const c of mesh.cells) {\n      const position = ((c.x-startX)*dx + (c.y-mesh.minY)*dy)/width;\n      const index = Math.max(0,Math.min(count-1,Math.floor(position*count)));\n      bands[index].push(c.note);\n    }\n    return bands;\n  }\n\n  function bandAt(mesh,pitch,bands = mesh.bands) {\n    const pos = Math.min(bands.length-1,Math.floor(pitch*bands.length/128));\n    for (let d=0; d\u003cbands.length; d++) {\n      if (bands[pos-d]?.length) return pos-d;\n      if (bands[pos+d]?.length) return pos+d;\n    }\n  }\n\n  function contains(cell,x,y) {\n    let inside = false;\n    const points = cell.points;\n    for (let i=0, j=points.length-1; i\u003cpoints.length; j=i++) {\n      const [u,v] = points[i], [s,t] = points[j];\n      if ((v>y) !== (t>y) && x \u003c u+(s-u)*(y-v)/(t-v)) inside = !inside;\n    }\n    return inside;\n  }\n\n  return {grid,compile,serialize,bandsAlong,bandAt,contains};\n})();\n\n\nconst Gestures = ((Mesh) => {\n  const modes = ['Point','Column','Ripple','Walk','Ray','Sweep'];\n  const defaults = {mode:2, rate:64, trail:32, level:112, seed:7, direction:/*DEFAULT_DIRECTION*/ null};\n  const controls = ['mode','rate','trail','level','seed','direction'];\n  const reach = v => 1 + Math.floor((v-1)*16/127);\n  const division = rate => 4 \u003c\u003c (rate >> 5);\n  const angle = v => (v-1)*360/128;\n  const directional = mode => [1,3,4,5].includes(mode);\n  const ccAngle = value => Math.round(value*360/128);\n  function directionLabel(degrees) {\n    if (degrees == null) return 'CC 25';\n    const value = Math.round(degrees*128/360)%128;\n    return 'CC 25 ' + (ccAngle(value) === degrees ? '= ' : '≈ ') + value;\n  }\n\n  function dialAngle(x,y) {\n    if (Math.hypot(x,y) \u003c 3) return null;\n    const degrees = Math.atan2(y,x)*180/Math.PI;\n    const nearest = Math.round(degrees/45)*45;\n    return ((Math.abs(nearest-degrees)\u003c5 ? nearest : Math.round(degrees))+360)%360;\n  }\n\n  // Null means Auto, including when restoring a Set made before CC 25.\n  function heading({mode,direction},velocity) {\n    if (!directional(mode)) return null;\n    if (direction != null) return direction;\n    if (mode === 1) return 90;\n    if (mode === 4) return angle(velocity);\n    return mode === 3 ? null : 0;\n  }\n\n  function gestureBands(mesh,settings) {\n    // Column's arrow runs along the lit band. Pitch selects across it.\n    // Sweep's arrow points along the direction of travel.\n    const degrees = heading(settings);\n    return Mesh.bandsAlong(mesh,settings.mode === 1 ? (degrees+270)%360 : degrees);\n  }\n\n  function pitchForCell(mesh,note,settings) {\n    if (settings.mode !== 1 && settings.mode !== 5) return note;\n    const bands = gestureBands(mesh,settings);\n    const index = bands.findIndex(band => band.includes(note));\n    return Math.floor((index+0.5)*128/bands.length);\n  }\n\n  function ripple(mesh,origin,limit) {\n    const seen = new Set([origin]), frames = [[origin]];\n    while (frames.length \u003c= limit) {\n      const next = [];\n      for (const n of frames[frames.length-1]) {\n        for (const id of mesh.byNote.get(n).neighbors) {\n          if (!seen.has(id)) {\n            seen.add(id);\n            next.push(id);\n          }\n        }\n      }\n      if (!next.length) break;\n      frames.push(next);\n    }\n    return frames;\n  }\n\n  function walk(mesh,origin,steps,seed,degrees) {\n    const frames = [[origin]];\n    const radians = degrees*Math.PI/180;\n    const dx = Math.cos(radians), dy = Math.sin(radians);\n    let state = (seed \u003c\u003c 8) | origin;\n    for (let i=0; i\u003csteps; i++) {\n      const at = mesh.byNote.get(frames[i][0]);\n      let choices = at.neighbors;\n      if (!choices.length) break;\n      // Reverse only at a dead end. Each frame still traverses just one edge.\n      if (i && choices.length > 1) choices = choices.filter(n => n !== frames[i-1][0]);\n      state = (Math.imul(1664525,state) + 1013904223) >>> 0;\n      const random = seed ? state/4294967296 : Math.random();\n      if (degrees === null || choices.length === 1) {\n        frames.push([choices[Math.floor(random*choices.length)]]);\n        continue;\n      }\n      // Start on the closest available bearing. Then bias the random\n      // walk towards it, keeping side paths and turns at the edge possible.\n      const alignment = choices.map(n => {\n        const c = mesh.byNote.get(n), x = c.x-at.x, y = c.y-at.y;\n        return (x*dx+y*dy)/(Math.hypot(x,y) || 1);\n      });\n      const best = Math.max(...alignment);\n      const weights = alignment.map(a => i ? Math.exp(2*(a-best)) : Number(best-a \u003c 1e-8));\n      let pick = random*weights.reduce((sum,w)=>sum+w,0);\n      let index = 0;\n      while (index \u003c weights.length-1 && pick >= weights[index]) pick -= weights[index++];\n      frames.push([choices[index]]);\n    }\n    return frames;\n  }\n\n  function ray(mesh,origin,degrees,fixed) {\n    const frames = [[origin]], start = mesh.byNote.get(origin);\n    const radians = degrees*Math.PI/180;\n    const dx = Math.cos(radians), dy = Math.sin(radians);\n    let at = start;\n    // At an irregular edge a nearly sideways neighbour can still be a\n    // fraction farther forward. Only enter polygons the fixed line touches.\n    // Keep velocity-driven paths unchanged for existing scores.\n    function crossesLine(c) {\n      let left = false, right = false;\n      for (const [x,y] of c.points) {\n        const side = (x-start.x)*dy - (y-start.y)*dx;\n        if (side \u003c= 1e-8) left = true;\n        if (side >= -1e-8) right = true;\n        if (left && right) return true;\n      }\n      return false;\n    }\n    // Use the original ray as a reference. A diagonal becomes a staircase\n    // on a four-neighbour grid. Positive projection prevents loops.\n    while (frames.length \u003c mesh.cells.length) {\n      let best, score = Infinity;\n      for (const n of at.neighbors) {\n        const c = mesh.byNote.get(n);\n        const forward = (c.x-at.x)*dx + (c.y-at.y)*dy;\n        const length = Math.hypot(c.x-at.x,c.y-at.y);\n        if (forward \u003c= length*1e-8 || (fixed && !crossesLine(c))) continue;\n        const error = Math.abs((c.x-start.x)*dy - (c.y-start.y)*dx);\n        const cost = error + 0.25*(length-forward);\n        if (cost \u003c score) { best = c; score = cost; }\n      }\n      if (!best) break;\n      frames.push([best.note]);\n      at = best;\n    }\n    return frames;\n  }\n\n  function plan(mesh,pitch,velocity,settings) {\n    const {mode,seed} = settings;\n    if (mode === 1 || mode === 5) {\n      const bands = gestureBands(mesh,settings);\n      const index = Mesh.bandAt(mesh,pitch,bands);\n      return mode === 1 ? [bands[index]] : bands.slice(index).filter(b => b.length);\n    }\n    if (!mesh.byNote.has(pitch)) return [];\n    const degrees = heading(settings,velocity);\n    switch (mode) {\n      case 0: return [[pitch]];\n      case 2: return ripple(mesh,pitch,reach(velocity));\n      case 3: return walk(mesh,pitch,reach(velocity),seed,degrees);\n      case 4: return ray(mesh,pitch,degrees,settings.direction != null);\n      default: return [];\n    }\n  }\n\n  class Player {\n    constructor(mesh,emit) {\n      this.mesh = mesh;\n      this.emit = emit;\n      this.settings = {...defaults};\n      this.levels = new Array(128).fill(0);\n      this.voices = [];\n      this.bpm = 120;\n    }\n    control(cc,value) {\n      if (!Number.isInteger(value) || value \u003c 0 || value > 127) return;\n      if (cc === 120 || cc === 123) return this.clear();\n      const key = controls[cc-20];\n      if (key && (cc !== 20 || value \u003c modes.length)) {\n        this.settings[key] = key === 'direction' ? ccAngle(value) : value;\n      }\n    }\n    note(pitch,velocity,source = 'midi') {\n      if (![pitch,velocity].every(n => Number.isInteger(n) && n >= 0 && n \u003c= 127)) return;\n      this.voices = this.voices.filter(v => !(v.held && v.pitch === pitch && v.source === source));\n      if (velocity) {\n        const s = this.settings, frames = plan(this.mesh,pitch,velocity,s);\n        if (frames.length) {\n          const accent = [0,1,5].includes(s.mode) ? velocity/127 : 1;\n          const level = Math.round(s.level*accent);\n          if (level) {\n            if (this.voices.length >= 128) this.voices.shift();\n            this.voices.push({pitch,source,frames,level,held:s.mode \u003c 2,\n              age:0, stepsPerBeat:division(s.rate)/4, trail:s.mode \u003c 2 ? 0 : s.trail >> 5});\n          }\n        }\n      }\n      this.render();\n    }\n    advance(ms) {\n      if (ms \u003c= 0 || !this.voices.length) return;\n      let changed = false;\n      for (const v of this.voices) {\n        if (v.held) continue;\n        const before = Math.floor(v.age);\n        v.age += ms*this.bpm*v.stepsPerBeat/60000;\n        if (Math.floor(v.age) !== before) changed = true;\n      }\n      if (!changed) return;\n      this.voices = this.voices.filter(v => v.age \u003c v.frames.length + v.trail);\n      this.render();\n    }\n    clear() {\n      this.voices = [];\n      this.render();\n    }\n    render() {\n      const next = new Array(128).fill(0);\n      for (const v of this.voices) {\n        const step = Math.floor(v.age);\n        for (let j=0; j\u003c=v.trail && j\u003c=step; j++) {\n          const frame = v.frames[step-j];\n          if (!frame) continue;\n          const value = Math.max(1,Math.round(v.level*Math.pow(0.5,j)));\n          for (const n of frame) next[n] = Math.max(next[n],value);\n        }\n      }\n      // A receiver can count note-ons. Balance every change in brightness.\n      const prev = this.levels;\n      this.levels = next;\n      for (let n=0; n\u003c128; n++) if (prev[n] && next[n] !== prev[n]) this.emit(n,0);\n      for (let n=0; n\u003c128; n++) if (next[n] && next[n] !== prev[n]) this.emit(n,next[n]);\n    }\n  }\n\n  return {Player,plan,modes,controls,defaults,division,reach,angle,directional,heading,pitchForCell,dialAngle,directionLabel};\n})(Mesh);\n\n\n// Embedded v8ui. The patch routes parsed notes, CCs and Live clock changes here.\ninlets = 1;\noutlets = 3;\nmgraphics.init();\nmgraphics.relative_coords = 0;\nmgraphics.autofill = 0;\n\nconst factory = /*DEFAULT_LAYOUT*/ {grid:[8,8,36]};\nconst player = new Gestures.Player(Mesh.compile(factory), (n,v) => {\n  outlet(0, [v ? 144 : 128,n,v]);\n  mgraphics.redraw();\n});\nlet clockTime = Date.now(), previousPlay = 0, velocity = 96;\nlet hover = null, pressed = null, dragField = null, report = '', lastInput = '', lastVelocity = null;\nlet aiming = null, overDial = false;\nlet stored = '', edited = {...player.settings};\n\nfunction bang() {\n  const now = Date.now();\n  player.advance(now-clockTime);\n  clockTime = now;\n}\nfunction tempo(value) {\n  bang();\n  if (value > 0) player.bpm = value;\n  mgraphics.redraw();\n}\nfunction playing(value) {\n  if (previousPlay && !value) blackout();\n  previousPlay = value;\n}\nfunction blackout() {\n  player.clear();\n  pressed = null;\n  lastInput = '';\n  lastVelocity = null;\n  mgraphics.redraw();\n}\nfunction note(pitch,vel) {\n  triggerNote(pitch,vel,'midi');\n}\nfunction triggerNote(pitch,vel,source) {\n  bang();\n  if (vel) {\n    const s = player.settings;\n    const valid = [1,5].includes(s.mode) || player.mesh.byNote.has(pitch);\n    lastVelocity = valid ? vel : null;\n    lastInput = valid ? 'Note ' + pitch + '   /   v ' + vel : 'Unmapped ' + pitch;\n    report = '';\n  }\n  player.note(pitch,vel,source);\n  mgraphics.redraw();\n}\nfunction control(cc,value) {\n  if (cc === 120 || cc === 123) return blackout();\n  player.control(cc,value);\n  mgraphics.redraw();\n}\n\n// Store short, symbol-safe chunks in one Live Blob parameter. CC playback\n// does not write to the undo history or replace the panel's saved defaults.\nfunction packState(mesh) {\n  const json = JSON.stringify({layout:Mesh.serialize(mesh), settings:edited, velocity});\n  const chunks = encodeURIComponent(json).match(/.{1,220}/g);\n  if (chunks.length > 2000) throw new Error('Mesh too large to store');\n  return [1,...chunks.map(s => 'm'+s)];\n}\nfunction publish(chunks) {\n  stored = chunks.join(' ');\n  outlet(1,chunks);\n}\nfunction recall(version,...chunks) {\n  const key = [version,...chunks].join(' ');\n  if (key === stored) return;\n  try {\n    let state;\n    if (version === 0) state = {layout:factory,settings:Gestures.defaults,velocity:96};\n    else if (version === 1) state = JSON.parse(decodeURIComponent(chunks.map(s => s.slice(1)).join('')));\n    else throw new Error('Unknown mesh state');\n    const mesh = Mesh.compile(state.layout);\n    blackout();\n    stored = key;\n    player.mesh = mesh;\n    hover = null;\n    player.settings = {...Gestures.defaults,...state.settings};\n    edited = {...player.settings};\n    velocity = state.velocity;\n    report = '';\n    mgraphics.redraw();\n  } catch (e) { showError(e); }\n}\nfunction showError(e) {\n  report = String(e.message).slice(0,52);\n  error('tesser_mesh: '+e.message+'\\n');\n  mgraphics.redraw();\n}\nfunction install(data) {\n  const mesh = Mesh.compile(data);\n  const chunks = packState(mesh);\n  blackout();\n  hover = null;\n  player.mesh = mesh;\n  report = '';\n  publish(chunks);\n  mgraphics.redraw();\n}\nfunction loadmesh(path) {\n  try {\n    const file = new File(path,'read');\n    if (!file.isopen) throw new Error('Cannot open mesh');\n    let text;\n    try {\n      if (file.eof > 1048576) throw new Error('File exceeds 1 MiB');\n      text = file.readstring(file.eof);\n    } finally { file.close(); }\n    install(JSON.parse(text.replace(/^\\uFEFF/,'')));\n  } catch (e) { showError(e); }\n}\n\nconst g = mgraphics;\nconst ink = [0.055,0.082,0.106], panel = [0.135,0.18,0.218], textColor = [0.92,0.95,0.96];\nconst mint = [0.46,0.89,0.76], quiet = [0.61,0.69,0.74], warm = [1,0.79,0.39];\nconst fields = ['rate','trail','level','seed','velocity'];\nconst fieldNames = ['Step  21','Trail  22','Level  23','Seed  24','Test vel'];\nconst hints = ['Hold a note to light its cell','Hold a band parallel to the arrow',\n  'Velocity sets the number of rings','Velocity sets the number of steps',\n  'Velocity sets the angle clockwise','Pitch selects the starting band'];\nconst dial = {x:556,y:116,r:16};\nconst editorButton = {x:497,y:5,w:95,h:21};\nlet overEditor = false;\nfunction onEditor(x,y) {\n  const b = editorButton;\n  return x>=b.x && x\u003cb.x+b.w && y>=b.y && y\u003cb.y+b.h;\n}\nfunction drawEditorButton() {\n  const {x,y,w,h} = editorButton;\n  const color = overEditor ? ink : mint;\n  rect(x,y,w,h,overEditor ? mint : panel);\n  label('Layout editor',x+39,y+14,11,color,true);\n  g.set_line_width(1.3);\n  g.move_to(x+77,y+14);\n  g.line_to(x+84,y+7);\n  g.move_to(x+77,y+7);\n  g.line_to(x+84,y+7);\n  g.line_to(x+84,y+14);\n  g.stroke();\n}\nfunction rect(x,y,w,h,color) {\n  g.set_source_rgba(...color,1);\n  g.rectangle(x,y,w,h);\n  g.fill();\n}\nfunction label(str,x,y,size,color,center) {\n  g.select_font_face('Arial');\n  g.set_font_size(size);\n  g.set_source_rgba(...color,1);\n  g.move_to(x-(center ? g.text_measure(String(str))[0]*0.5 : 0),y);\n  g.show_text(String(str));\n}\nfunction transform() {\n  const m = player.mesh, scale = Math.min(196/m.width,151/m.height);\n  return {scale, x:106-(m.minX+m.width/2)*scale, y:84-(m.minY+m.height/2)*scale};\n}\nfunction compass(s) {\n  const {x,y,r} = dial;\n  const active = Gestures.directional(s.mode);\n  const degrees = s.direction ?? Gestures.heading(s,lastVelocity ?? velocity);\n  const color = active ? mint : quiet;\n  rect(520,80,72,76,panel);\n  label('Direction 25',x,92,10,active ? textColor : quiet,true);\n  g.set_source_rgba(...quiet,1);\n  g.set_line_width(1);\n  g.arc(x,y,r,0,2*Math.PI);\n  g.stroke();\n  for (const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]]) {\n    rect(x+a*r-1,y+b*r-1,2,2,quiet);\n  }\n  if (degrees != null) {\n    const rad = degrees*Math.PI/180, dx = Math.cos(rad), dy = Math.sin(rad);\n    g.set_source_rgba(...color,1);\n    g.set_line_width(2);\n    g.move_to(x-8*dx,y-8*dy);\n    g.line_to(x+11*dx,y+11*dy);\n    g.stroke();\n    g.move_to(x+5*dx+5*dy,y+5*dy-5*dx);\n    g.line_to(x+11*dx,y+11*dy);\n    g.line_to(x+5*dx-5*dy,y+5*dy+5*dx);\n    g.stroke();\n  }\n  label(degrees == null ? '—' : Math.round(degrees)+'°',x,149,12,color,true);\n}\nfunction paint() {\n  rect(0,0,600,169,ink);\n  const mesh = player.mesh, s = player.settings, view = transform();\n  const hovered = mesh.byNote.get(hover);\n  for (const c of mesh.cells) {\n    const v = player.levels[c.note]/127;\n    const color = v ? [0.3+0.7*v,0.26+0.6*v,0.18+0.35*v] :\n      hover === c.note ? mint : hovered && hovered.neighbors.includes(c.note) ? [0.2,0.44,0.42] : panel;\n    const [p,...others] = c.points;\n    g.move_to(view.x+p[0]*view.scale,view.y+p[1]*view.scale);\n    for (const [x,y] of others) g.line_to(view.x+x*view.scale,view.y+y*view.scale);\n    g.close_path();\n    g.set_source_rgba(...color,1);\n    g.fill_preserve();\n    g.set_source_rgba(...ink,1);\n    g.set_line_width(1.25);\n    g.stroke();\n  }\n  label('TESSER  /  MESH',216,20,12,mint);\n  g.set_font_size(11);\n  let name = mesh.name;\n  while (name && g.text_measure(name+'…')[0]>80) name = name.slice(0,-1);\n  label(name+(name===mesh.name ? '' : '…')+'  ·  '+mesh.cells.length,327,20,11,textColor);\n  label(Math.round(player.bpm)+' bpm',466,20,10,quiet,true);\n  drawEditorButton();\n  Gestures.modes.forEach((mode,i) => {\n    const x = 216+63*i;\n    rect(x,31,60,23,i === s.mode ? mint : panel);\n    label(mode,x+30,46,11,i === s.mode ? ink : textColor,true);\n  });\n  const hint = s.mode === 4 && s.direction != null ? 'Ray follows Direction' : hints[s.mode];\n  const info = overDial || aiming ? Gestures.directionLabel(s.direction)+'   ·   Shift-drag for 1°' :\n    hovered ? 'Cell '+hover+'   /   '+hovered.neighbors.length+' neighbours' : hint;\n  label(report || 'CC 20 = '+s.mode+'   ·   '+info,216,70,10.5,report ? warm : quiet);\n  if (!report) label(lastInput,532,70,10.5,warm,true);\n  const values = ['1/'+Gestures.division(s.rate),s.trail>>5,s.level,s.seed || 'Free',velocity];\n  fields.forEach((key,i) => {\n    const x = 216+i*60;\n    rect(x,80,56,37,panel);\n    label(fieldNames[i],x+28,93,10,quiet,true);\n    label(values[i],x+28,109,13,textColor,true);\n    rect(x,115,56*(i===4 ? velocity : s[key])/127,2,mint);\n  });\n  rect(216,130,89,26,panel);\n  rect(310,130,68,26,panel);\n  rect(383,130,72,26,panel);\n  rect(460,130,56,26,s.direction == null ? mint : panel);\n  label('Import JSON',260,147,11,textColor,true);\n  label('Grid 8×8',344,147,11,textColor,true);\n  label('Blackout',419,147,11,warm,true);\n  label('Auto dir',488,147,11,s.direction == null ? ink : textColor,true);\n  compass(s);\n}\nfunction cellAt(x,y) {\n  const t = transform();\n  const c = player.mesh.cells.find(c => Mesh.contains(c,(x-t.x)/t.scale,(y-t.y)/t.scale));\n  return c ? c.note : null;\n}\nfunction onidle(x,y) {\n  const value = x\u003c210 ? cellAt(x,y) : null;\n  const over = x>=520 && x\u003c592 && y>=80 && y\u003c=156;\n  const editor = onEditor(x,y);\n  if (hover !== value || overDial !== over || overEditor !== editor) {\n    hover = value;\n    overDial = over;\n    overEditor = editor;\n    mgraphics.redraw();\n  }\n}\nfunction onidleout() {\n  hover = null;\n  overDial = false;\n  overEditor = false;\n  mgraphics.redraw();\n}\nfunction onclick(x,y,button,cmd,shift) {\n  if (onEditor(x,y)) {\n    max.message('launchbrowser','https://adrianartacho.github.io/tesser_mesh/');\n    return;\n  } else if (x\u003c210) {\n    const c = player.mesh.byNote.get(cellAt(x,y));\n    if (!c) return;\n    pressed = Gestures.pitchForCell(player.mesh,c.note,player.settings);\n    triggerNote(pressed,velocity,'mouse');\n  } else if (x>=216 && x\u003c593 && y>=31 && y\u003c54) {\n    edited.mode = player.settings.mode = Math.floor((x-216)/63);\n    publish(packState(player.mesh));\n  } else if (x>=520 && x\u003c592 && y>=80 && y\u003c=156) {\n    aiming = {y,shift,start:Math.round(player.settings.direction ??\n      Gestures.heading(player.settings,lastVelocity ?? velocity) ?? 0)};\n    aim(x,y);\n  } else if (x>=216 && x\u003c516 && y>=80 && y\u003c118) {\n    dragField = Math.floor((x-216)/60);\n    adjust(x);\n  } else if (y>=130 && y\u003c=156) {\n    if (x>=216 && x\u003c=305) outlet(2,'bang');\n    if (x>=310 && x\u003c=378) install(Mesh.grid());\n    if (x>=383 && x\u003c=455) blackout();\n    if (x>=460 && x\u003c516) {\n      edited.direction = player.settings.direction = null;\n      publish(packState(player.mesh));\n    }\n  }\n  mgraphics.redraw();\n}\nfunction aim(x,y) {\n  const degrees = aiming.shift ? (Math.round(aiming.start+aiming.y-y)%360+360)%360 :\n    Gestures.dialAngle(x-dial.x,y-dial.y);\n  if (degrees == null) return;\n  edited.direction = player.settings.direction = degrees;\n  mgraphics.redraw();\n}\nfunction adjust(x) {\n  const value = Math.max(0,Math.min(127,Math.round((x-216-dragField*60)*127/55)));\n  if (dragField === 4) { velocity = Math.max(1,value); lastVelocity = null; }\n  else edited[fields[dragField]] = player.settings[fields[dragField]] = value;\n  mgraphics.redraw();\n}\nfunction ondrag(x,y,button) {\n  if (aiming) {\n    if (button) aim(x,y);\n    else { aiming = null; publish(packState(player.mesh)); }\n  }\n  if (dragField !== null) {\n    if (button) adjust(x);\n    else { dragField = null; publish(packState(player.mesh)); }\n  }\n  if (!button && pressed !== null) {\n    triggerNote(pressed,0,'mouse');\n    pressed = null;\n  }\n}\n","filename":"none","flags":0,"embed":1,"autowatch":0}}},{"box":{"id":"events","maxclass":"newobj","patching_rect":[24,474,45,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"iter"}},{"box":{"id":"output","maxclass":"newobj","patching_rect":[24,510,58,22],"numinlets":1,"numoutlets":0,"outlettype":[],"text":"midiout"}},{"box":{"id":"state","maxclass":"newobj","patching_rect":[325,474,115,22],"numinlets":1,"numoutlets":3,"outlettype":["","",""],"text":"pattr MeshState","varname":"MeshState","restore":[0],"saved_object_attributes":{"parameter_enable":1,"parameter_mappable":0},"saved_attribute_attributes":{"valueof":{"parameter_invisible":1,"parameter_longname":"MeshState","parameter_modmode":0,"parameter_shortname":"MeshState","parameter_type":3}}}},{"box":{"id":"restore","maxclass":"newobj","patching_rect":[325,510,103,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"prepend recall"}},{"box":{"id":"open","maxclass":"newobj","patching_rect":[548,474,85,22],"numinlets":1,"numoutlets":2,"outlettype":["","bang"],"text":"opendialog"}},{"box":{"id":"file","maxclass":"newobj","patching_rect":[548,510,135,22],"numinlets":1,"numoutlets":1,"outlettype":[""],"text":"prepend loadmesh"}}],"lines":[{"patchline":{"source":["input",0],"destination":["parse",0]}},{"patchline":{"source":["parse",0],"destination":["notes",0]}},{"patchline":{"source":["parse",2],"destination":["cc",0]}},{"patchline":{"source":["init",0],"destination":["timer",0]}},{"patchline":{"source":["live",0],"destination":["song",0]}},{"patchline":{"source":["song",0],"destination":["path",0]}},{"patchline":{"source":["path",1],"destination":["id0",0]}},{"patchline":{"source":["id0",1],"destination":["watch0",1]}},{"patchline":{"source":["id0",0],"destination":["property0",0]}},{"patchline":{"source":["property0",0],"destination":["watch0",0]}},{"patchline":{"source":["watch0",0],"destination":["update0",0]}},{"patchline":{"source":["path",1],"destination":["id1",0]}},{"patchline":{"source":["id1",1],"destination":["watch1",1]}},{"patchline":{"source":["id1",0],"destination":["property1",0]}},{"patchline":{"source":["property1",0],"destination":["watch1",0]}},{"patchline":{"source":["watch1",0],"destination":["update1",0]}},{"patchline":{"source":["notes",0],"destination":["screen",0]}},{"patchline":{"source":["cc",0],"destination":["screen",0]}},{"patchline":{"source":["timer",0],"destination":["screen",0]}},{"patchline":{"source":["update0",0],"destination":["screen",0]}},{"patchline":{"source":["update1",0],"destination":["screen",0]}},{"patchline":{"source":["screen",0],"destination":["events",0]}},{"patchline":{"source":["events",0],"destination":["output",0]}},{"patchline":{"source":["screen",1],"destination":["state",0]}},{"patchline":{"source":["live",0],"destination":["state",0]}},{"patchline":{"source":["state",0],"destination":["restore",0]}},{"patchline":{"source":["restore",0],"destination":["screen",0]}},{"patchline":{"source":["screen",2],"destination":["open",0]}},{"patchline":{"source":["open",0],"destination":["file",0]}},{"patchline":{"source":["file",0],"destination":["screen",0]}}],"parameters":{"state":["MeshState","MeshState",0],"inherited_shortname":1},"dependency_cache":[],"latency":0,"autosave":0,"project":{"version":1,"amxdtype":1835887981,"autoorganize":1,"hideprojectwindow":1,"contents":{"patchers":{}},"layout":{},"searchpath":{},"devpathtype":0,"devpath":".","readonly":0}}};</script>
+<header>
+  <h1><span>tesser</span>_mesh &nbsp; <small>Layout editor</small></h1>
+  <div class="toolbar">
+    <select id="preset" aria-label="Layout"><option value="grid">Grid 8 × 8</option><option value="iris">Iris</option></select>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="load">Import JSON</button>
+    <button id="export">Export mesh ↓</button>
+    <button id="device" hidden>Export device ↓</button>
+  </div>
+</header>
+<section>
+  <article>
+    <div class="between"><div><div id="title"></div><small id="stats"></small></div>
+      <div class="row"><button id="numbers" aria-pressed="true">Notes</button><button id="edit" aria-pressed="false">Edit links</button></div>
+    </div>
+    <svg id="canvas" aria-label="Playable mesh" role="group"></svg>
+    <div><p id="detail" class="mono"></p><p id="status" role="status"></p></div>
+  </article>
+  <aside>
+    <div class="between"><strong>Gesture</strong><small id="cc"></small></div>
+    <div id="modes"></div>
+    <p id="hint"></p>
+    <hr>
+    <div id="heading">
+      <div class="between"><label for="direction">Direction <small id="directionCC">CC 25</small></label>
+        <button id="auto" aria-pressed="true" title="Use each gesture’s original direction">Auto</button></div>
+      <div class="compass">
+        <svg id="dial" viewBox="-21 -21 42 42" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle r="18" stroke="#607983"/>
+          <path d="M-20 0h4 M16 0h4 M0 -20v4 M0 16v4"/>
+          <path id="arrow" d="M-10 0H11 M5 -6L11 0L5 6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <input type="range" min="0" max="359" value="0" id="direction" list="angles">
+        <datalist id="angles"><option value="0"><option value="90"><option value="180"><option value="270"></datalist>
+        <label id="anglebox" class="mono"><input id="degrees" aria-label="Direction in degrees" type="number" min="0" max="359" placeholder="—">°</label>
+      </div>
+    </div>
+    <fieldset id="fields" aria-label="Gesture settings"></fieldset>
+    <div id="result" class="mono"></div>
+    <div class="action"><button id="play" class="main">Play</button><button id="clear">Blackout</button></div>
+  </aside>
+</section>
+<footer>
+  <span id="guide">Click a cell to play · Shift-click to inspect</span>
+  <span id="count"></span>
+  <a href="https://github.com/AdrianArtacho/tesser_mesh#readme" target="_blank" rel="noopener noreferrer">Live device &amp; MIDI guide ↗</a>
+</footer>
+</main>
+<script>
+// Plain JavaScript shared by the Max device, browser and tests.
+const Mesh = (() => {
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  function grid(cols = 8, rows = 8, first = 36) {
+    check([cols, rows, first].every(Number.isInteger) && cols > 0 && rows > 0 &&
+      first >= 0 && first + rows * cols <= 128, 'Grid must fit MIDI notes 0–127');
+    const cells = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        cells.push({note: first + cells.length, points: [[x,y],[x+1,y],[x+1,y+1],[x,y+1]]});
+      }
+    }
+    return {name: cols + ' × ' + rows, cells, columns: cols, tolerance: 0};
+  }
+
+  function polygon(note, points) {
+    check(Array.isArray(points) && points.length >= 3 && points.every(p =>
+      Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 1e9)),
+      'Invalid polygon at note ' + note);
+    // Area-weighted centre is invariant to extra vertices along an edge.
+    let area = 0, cx = 0, cy = 0;
+    for (let i = 0; i < points.length; i++) {
+      const [x,y] = points[i], [u,v] = points[(i+1) % points.length];
+      const cross = x*v - y*u;
+      area += cross;
+      cx += (x+u)*cross;
+      cy += (y+v)*cross;
+    }
+    check(area !== 0, 'Zero area at note ' + note);
+    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+    return {note, points, x: cx/(3*area), y: cy/(3*area), neighbors: [],
+      left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys),
+      winding: Math.sign(area)};
+  }
+
+  function segments(cell) {
+    const edges = [];
+    cell.points.forEach((p, i, ps) => {
+      const q = ps[(i+1) % ps.length];
+      const [x,y] = cell.winding > 0 ? p : q, [u,v] = cell.winding > 0 ? q : p;
+      const len = Math.hypot(u-x,v-y);
+      if (len) edges.push({x,y,u,v,len, dx:(u-x)/len, dy:(v-y)/len});
+    });
+    return edges;
+  }
+
+  // With consistent winding a shared boundary runs in opposite directions.
+  // Compare only the overlapping span so T junctions and split edges work.
+  function matches(a,b,tol) {
+    const dot = a.dx*b.dx + a.dy*b.dy;
+    if (dot > -0.97) return false;
+    const dx = b.x-a.x, dy = b.y-a.y;
+    const start = dx*a.dx + dy*a.dy;
+    const lo = Math.max(0, start + dot*b.len), hi = Math.min(a.len, start);
+    if (hi-lo <= Math.max(1e-9, Math.min(tol, 0.4*Math.min(a.len,b.len)))) return false;
+    const offset = dx*a.dy - dy*a.dx;
+    const slope = (b.dx*a.dy - b.dy*a.dx)/dot;
+    return Math.max(Math.abs(offset+(lo-start)*slope), Math.abs(offset+(hi-start)*slope)) <= tol+1e-9;
+  }
+
+  function infer(cells, tol) {
+    const lines = cells.map(segments), pairs = [];
+    cells.forEach((a,i) => {
+      for (let j = 0; j < i; j++) {
+        const b = cells[j];
+        if (a.right+tol < b.left || a.left > b.right+tol ||
+            a.bottom+tol < b.top || a.top > b.bottom+tol) continue;
+        if (lines[i].some(e => lines[j].some(f => matches(e,f,tol)))) pairs.push([b.note,a.note]);
+      }
+    });
+    return pairs;
+  }
+
+  function compile(data) {
+    check(data && typeof data === 'object', 'Expected a JSON layout');
+    if (data.grid) {
+      check(Array.isArray(data.grid) && [2,3].includes(data.grid.length), 'Expected [columns, rows, first note]');
+      data = grid(...data.grid);
+    }
+    const source = data.cells || data.keys;
+    check(Array.isArray(source) && source.length > 0 && source.length <= 128, 'Expected 1–128 polygons');
+    const byNote = new Map();
+    let count = 0;
+    const cells = source.map(c => {
+      check(c && (!c.shape || c.shape === 'polygon'), 'Use polygon shapes only');
+      const n = c.note === undefined ? c.midiNote : c.note;
+      check(Number.isInteger(n) && n >= 0 && n <= 127 && !byNote.has(n), 'Invalid or duplicate note ' + n);
+      count += Array.isArray(c.points) ? c.points.length : 0;
+      check(count <= 4096, 'Maximum 4096 vertices');
+      const cell = polygon(n,c.points);
+      byNote.set(n,cell);
+      return cell;
+    }).sort((a,b) => a.note-b.note);
+    const minX = Math.min(...cells.map(c => c.left)), minY = Math.min(...cells.map(c => c.top));
+    const width = Math.max(...cells.map(c => c.right))-minX;
+    const height = Math.max(...cells.map(c => c.bottom))-minY;
+    const tolerance = data.tolerance === undefined ? 0.006*Math.min(width,height) : data.tolerance;
+    check(Number.isFinite(tolerance) && tolerance >= 0, 'Invalid tolerance');
+    const edges = data.edges === undefined ? infer(cells,tolerance) : data.edges;
+    check(Array.isArray(edges) && edges.length <= 8128, 'Invalid edge list');
+    for (const pair of edges) {
+      check(Array.isArray(pair) && pair.length === 2 && pair.every(n => byNote.has(n)) &&
+        pair[0] !== pair[1], 'Invalid edge endpoints');
+      const [a,b] = pair.map(n => byNote.get(n));
+      if (!a.neighbors.includes(b.note)) {
+        a.neighbors.push(b.note);
+        b.neighbors.push(a.note);
+      }
+    }
+    const columns = data.columns === undefined ?
+      Math.max(1,Math.min(cells.length,Math.round(Math.sqrt(cells.length*width/height)))) : data.columns;
+    check(Number.isInteger(columns) && columns > 0 && columns <= 128, 'Invalid column count');
+    const bands = Array.from({length:columns}, () => []);
+    for (const c of cells) {
+      c.neighbors.sort((a,b) => a-b);
+      c.band = Math.max(0, Math.min(columns-1,Math.floor((c.x-minX)*columns/width)));
+      bands[c.band].push(c.note);
+    }
+    const name = typeof data.name === 'string' ? data.name.slice(0,48) : 'Custom';
+    return {name, cells, byNote, bands, minX, minY, width, height};
+  }
+
+  // Save the resolved graph. No filename, background image or external lookup is needed.
+  function serialize(mesh) {
+    const edges = [];
+    for (const c of mesh.cells) {
+      for (const n of c.neighbors) if (n > c.note) edges.push([c.note,n]);
+    }
+    return {name: mesh.name, columns: mesh.bands.length,
+      cells: mesh.cells.map(({note,points}) => ({note,points})), edges};
+  }
+
+  // Project centres along the direction of travel. Use the same partition
+  // for opposite headings so a 180° turn reverses even the boundary ties.
+  function bandsAlong(mesh,degrees) {
+    if (!degrees) return mesh.bands;
+    if (degrees >= 180) return bandsAlong(mesh,degrees-180).slice().reverse();
+    const rad = degrees*Math.PI/180;
+    const dx = degrees === 90 ? 0 : Math.cos(rad), dy = Math.sin(rad);
+    const columns = mesh.bands.length;
+    const rows = Math.max(1,Math.round(columns*mesh.height/mesh.width));
+    // At 45° an N × M grid has N + M − 1 distinct diagonals.
+    const span = Math.abs(dx)*(columns-1) + dy*(rows-1);
+    const count = Math.min(128,1+Math.round(span/Math.max(Math.abs(dx),dy)));
+    const bands = Array.from({length:count},()=>[]);
+    const width = Math.abs(dx)*mesh.width + dy*mesh.height;
+    const startX = mesh.minX + (dx < 0 ? mesh.width : 0);
+    for (const c of mesh.cells) {
+      const position = ((c.x-startX)*dx + (c.y-mesh.minY)*dy)/width;
+      const index = Math.max(0,Math.min(count-1,Math.floor(position*count)));
+      bands[index].push(c.note);
+    }
+    return bands;
+  }
+
+  function bandAt(mesh,pitch,bands = mesh.bands) {
+    const pos = Math.min(bands.length-1,Math.floor(pitch*bands.length/128));
+    for (let d=0; d<bands.length; d++) {
+      if (bands[pos-d]?.length) return pos-d;
+      if (bands[pos+d]?.length) return pos+d;
+    }
+  }
+
+  function contains(cell,x,y) {
+    let inside = false;
+    const points = cell.points;
+    for (let i=0, j=points.length-1; i<points.length; j=i++) {
+      const [u,v] = points[i], [s,t] = points[j];
+      if ((v>y) !== (t>y) && x < u+(s-u)*(y-v)/(t-v)) inside = !inside;
+    }
+    return inside;
+  }
+
+  return {grid,compile,serialize,bandsAlong,bandAt,contains};
+})();
+if (typeof module !== 'undefined') module.exports = Mesh;
+
+</script>
+<script>
+const Gestures = ((Mesh) => {
+  const modes = ['Point','Column','Ripple','Walk','Ray','Sweep'];
+  const defaults = {mode:2, rate:64, trail:32, level:112, seed:7, direction:/*DEFAULT_DIRECTION*/ null};
+  const controls = ['mode','rate','trail','level','seed','direction'];
+  const reach = v => 1 + Math.floor((v-1)*16/127);
+  const division = rate => 4 << (rate >> 5);
+  const angle = v => (v-1)*360/128;
+  const directional = mode => [1,3,4,5].includes(mode);
+  const ccAngle = value => Math.round(value*360/128);
+  function directionLabel(degrees) {
+    if (degrees == null) return 'CC 25';
+    const value = Math.round(degrees*128/360)%128;
+    return 'CC 25 ' + (ccAngle(value) === degrees ? '= ' : '≈ ') + value;
+  }
+
+  function dialAngle(x,y) {
+    if (Math.hypot(x,y) < 3) return null;
+    const degrees = Math.atan2(y,x)*180/Math.PI;
+    const nearest = Math.round(degrees/45)*45;
+    return ((Math.abs(nearest-degrees)<5 ? nearest : Math.round(degrees))+360)%360;
+  }
+
+  // Null means Auto, including when restoring a Set made before CC 25.
+  function heading({mode,direction},velocity) {
+    if (!directional(mode)) return null;
+    if (direction != null) return direction;
+    if (mode === 1) return 90;
+    if (mode === 4) return angle(velocity);
+    return mode === 3 ? null : 0;
+  }
+
+  function gestureBands(mesh,settings) {
+    // Column's arrow runs along the lit band. Pitch selects across it.
+    // Sweep's arrow points along the direction of travel.
+    const degrees = heading(settings);
+    return Mesh.bandsAlong(mesh,settings.mode === 1 ? (degrees+270)%360 : degrees);
+  }
+
+  function pitchForCell(mesh,note,settings) {
+    if (settings.mode !== 1 && settings.mode !== 5) return note;
+    const bands = gestureBands(mesh,settings);
+    const index = bands.findIndex(band => band.includes(note));
+    return Math.floor((index+0.5)*128/bands.length);
+  }
+
+  function ripple(mesh,origin,limit) {
+    const seen = new Set([origin]), frames = [[origin]];
+    while (frames.length <= limit) {
+      const next = [];
+      for (const n of frames[frames.length-1]) {
+        for (const id of mesh.byNote.get(n).neighbors) {
+          if (!seen.has(id)) {
+            seen.add(id);
+            next.push(id);
+          }
+        }
+      }
+      if (!next.length) break;
+      frames.push(next);
+    }
+    return frames;
+  }
+
+  function walk(mesh,origin,steps,seed,degrees) {
+    const frames = [[origin]];
+    const radians = degrees*Math.PI/180;
+    const dx = Math.cos(radians), dy = Math.sin(radians);
+    let state = (seed << 8) | origin;
+    for (let i=0; i<steps; i++) {
+      const at = mesh.byNote.get(frames[i][0]);
+      let choices = at.neighbors;
+      if (!choices.length) break;
+      // Reverse only at a dead end. Each frame still traverses just one edge.
+      if (i && choices.length > 1) choices = choices.filter(n => n !== frames[i-1][0]);
+      state = (Math.imul(1664525,state) + 1013904223) >>> 0;
+      const random = seed ? state/4294967296 : Math.random();
+      if (degrees === null || choices.length === 1) {
+        frames.push([choices[Math.floor(random*choices.length)]]);
+        continue;
+      }
+      // Start on the closest available bearing. Then bias the random
+      // walk towards it, keeping side paths and turns at the edge possible.
+      const alignment = choices.map(n => {
+        const c = mesh.byNote.get(n), x = c.x-at.x, y = c.y-at.y;
+        return (x*dx+y*dy)/(Math.hypot(x,y) || 1);
+      });
+      const best = Math.max(...alignment);
+      const weights = alignment.map(a => i ? Math.exp(2*(a-best)) : Number(best-a < 1e-8));
+      let pick = random*weights.reduce((sum,w)=>sum+w,0);
+      let index = 0;
+      while (index < weights.length-1 && pick >= weights[index]) pick -= weights[index++];
+      frames.push([choices[index]]);
+    }
+    return frames;
+  }
+
+  function ray(mesh,origin,degrees,fixed) {
+    const frames = [[origin]], start = mesh.byNote.get(origin);
+    const radians = degrees*Math.PI/180;
+    const dx = Math.cos(radians), dy = Math.sin(radians);
+    let at = start;
+    // At an irregular edge a nearly sideways neighbour can still be a
+    // fraction farther forward. Only enter polygons the fixed line touches.
+    // Keep velocity-driven paths unchanged for existing scores.
+    function crossesLine(c) {
+      let left = false, right = false;
+      for (const [x,y] of c.points) {
+        const side = (x-start.x)*dy - (y-start.y)*dx;
+        if (side <= 1e-8) left = true;
+        if (side >= -1e-8) right = true;
+        if (left && right) return true;
+      }
+      return false;
+    }
+    // Use the original ray as a reference. A diagonal becomes a staircase
+    // on a four-neighbour grid. Positive projection prevents loops.
+    while (frames.length < mesh.cells.length) {
+      let best, score = Infinity;
+      for (const n of at.neighbors) {
+        const c = mesh.byNote.get(n);
+        const forward = (c.x-at.x)*dx + (c.y-at.y)*dy;
+        const length = Math.hypot(c.x-at.x,c.y-at.y);
+        if (forward <= length*1e-8 || (fixed && !crossesLine(c))) continue;
+        const error = Math.abs((c.x-start.x)*dy - (c.y-start.y)*dx);
+        const cost = error + 0.25*(length-forward);
+        if (cost < score) { best = c; score = cost; }
+      }
+      if (!best) break;
+      frames.push([best.note]);
+      at = best;
+    }
+    return frames;
+  }
+
+  function plan(mesh,pitch,velocity,settings) {
+    const {mode,seed} = settings;
+    if (mode === 1 || mode === 5) {
+      const bands = gestureBands(mesh,settings);
+      const index = Mesh.bandAt(mesh,pitch,bands);
+      return mode === 1 ? [bands[index]] : bands.slice(index).filter(b => b.length);
+    }
+    if (!mesh.byNote.has(pitch)) return [];
+    const degrees = heading(settings,velocity);
+    switch (mode) {
+      case 0: return [[pitch]];
+      case 2: return ripple(mesh,pitch,reach(velocity));
+      case 3: return walk(mesh,pitch,reach(velocity),seed,degrees);
+      case 4: return ray(mesh,pitch,degrees,settings.direction != null);
+      default: return [];
+    }
+  }
+
+  class Player {
+    constructor(mesh,emit) {
+      this.mesh = mesh;
+      this.emit = emit;
+      this.settings = {...defaults};
+      this.levels = new Array(128).fill(0);
+      this.voices = [];
+      this.bpm = 120;
+    }
+    control(cc,value) {
+      if (!Number.isInteger(value) || value < 0 || value > 127) return;
+      if (cc === 120 || cc === 123) return this.clear();
+      const key = controls[cc-20];
+      if (key && (cc !== 20 || value < modes.length)) {
+        this.settings[key] = key === 'direction' ? ccAngle(value) : value;
+      }
+    }
+    note(pitch,velocity,source = 'midi') {
+      if (![pitch,velocity].every(n => Number.isInteger(n) && n >= 0 && n <= 127)) return;
+      this.voices = this.voices.filter(v => !(v.held && v.pitch === pitch && v.source === source));
+      if (velocity) {
+        const s = this.settings, frames = plan(this.mesh,pitch,velocity,s);
+        if (frames.length) {
+          const accent = [0,1,5].includes(s.mode) ? velocity/127 : 1;
+          const level = Math.round(s.level*accent);
+          if (level) {
+            if (this.voices.length >= 128) this.voices.shift();
+            this.voices.push({pitch,source,frames,level,held:s.mode < 2,
+              age:0, stepsPerBeat:division(s.rate)/4, trail:s.mode < 2 ? 0 : s.trail >> 5});
+          }
+        }
+      }
+      this.render();
+    }
+    advance(ms) {
+      if (ms <= 0 || !this.voices.length) return;
+      let changed = false;
+      for (const v of this.voices) {
+        if (v.held) continue;
+        const before = Math.floor(v.age);
+        v.age += ms*this.bpm*v.stepsPerBeat/60000;
+        if (Math.floor(v.age) !== before) changed = true;
+      }
+      if (!changed) return;
+      this.voices = this.voices.filter(v => v.age < v.frames.length + v.trail);
+      this.render();
+    }
+    clear() {
+      this.voices = [];
+      this.render();
+    }
+    render() {
+      const next = new Array(128).fill(0);
+      for (const v of this.voices) {
+        const step = Math.floor(v.age);
+        for (let j=0; j<=v.trail && j<=step; j++) {
+          const frame = v.frames[step-j];
+          if (!frame) continue;
+          const value = Math.max(1,Math.round(v.level*Math.pow(0.5,j)));
+          for (const n of frame) next[n] = Math.max(next[n],value);
+        }
+      }
+      // A receiver can count note-ons. Balance every change in brightness.
+      const prev = this.levels;
+      this.levels = next;
+      for (let n=0; n<128; n++) if (prev[n] && next[n] !== prev[n]) this.emit(n,0);
+      for (let n=0; n<128; n++) if (next[n] && next[n] !== prev[n]) this.emit(n,next[n]);
+    }
+  }
+
+  return {Player,plan,modes,controls,defaults,division,reach,angle,directional,heading,pitchForCell,dialAngle,directionLabel};
+})(typeof module !== 'undefined' ? require('./mesh') : Mesh);
+if (typeof module !== 'undefined') module.exports = Gestures;
+
+</script>
+<script>
+// A radial tiling. All four rings share the same 72 angular samples.
+function iris() {
+  const cells = [];
+  function arc(radius,from,to) {
+    const points = [];
+    for (let i=from; i<=to; i++) {
+      const angle = (i%72)*Math.PI/36 - Math.PI/2;
+      points.push([radius*Math.cos(angle),radius*Math.sin(angle)].map(x => Math.round(x*100)/100));
+    }
+    return points;
+  }
+  cells.push({note:36,points:arc(60,0,71)});
+  [6,12,18,24].forEach((count,i) => {
+    const step = 72/count, radius = (i+1)*60;
+    for (let j=0; j<count; j++) {
+      const a = i+j*step, b = a+step;
+      cells.push({note:36+cells.length,points:arc(radius,a,b).concat(arc(radius+60,a,b).reverse())});
+    }
+  });
+  return {name:'Iris',columns:9,tolerance:0,cells};
+}
+if (typeof module !== 'undefined') module.exports = iris;
+
+</script>
+<script>
+// The standalone editor includes the stock patcher, with no external scripts.
+// Only the factory defaults change. The layout is never evaluated.
+function exportDevice(template,layout,direction = null) {
+  const patch = JSON.parse(JSON.stringify(template));
+  const file = patch.patcher.boxes.find(entry => entry.box.id === 'screen').box.textfile;
+  const marker = '/*DEFAULT_LAYOUT*/ {grid:[8,8,36]}';
+  if (!file.text.includes(marker)) throw new Error('Missing device template');
+  if (direction !== null) {
+    if (!Number.isInteger(direction) || direction < 0 || direction >= 360) throw new Error('Invalid direction');
+    file.text = file.text.replace('/*DEFAULT_DIRECTION*/ null',String(direction));
+  }
+  if (layout) file.text = file.text.replace(marker,() => JSON.stringify(layout));
+  const body = new TextEncoder().encode(JSON.stringify(patch,null,2)+'\n\0');
+  const bytes = new Uint8Array(32+body.length);
+  const fields = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode('ampf....mmmmmeta........ptch....'));
+  fields.setUint32(4,4,true);
+  fields.setUint32(16,4,true);
+  fields.setUint32(20,0,true);
+  fields.setUint32(28,body.length,true);
+  bytes.set(body,32);
+  return bytes;
+}
+if (typeof module !== 'undefined') module.exports = exportDevice;
+
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const player = new Gestures.Player(Mesh.compile(Mesh.grid()), () => {dirty = true;});
+  let dirty = true, selected = 63, velocity = 96, editing = false, anchor = null;
+  let labels = true, custom = null, last = performance.now(), paths = [];
+  const hints = [
+    'Hold a cell. Velocity controls how brightly it lights.',
+    'Hold a band parallel to the arrow. Pitch selects its position and velocity sets brightness.',
+    'Each step spreads one edge farther. Velocity sets the maximum number of rings.',
+    'Velocity sets the number of steps. Set Seed to zero for a fresh walk every time.',
+    'Velocity sets the direction clockwise from the right. The ray follows connected cells.',
+    'Pitch selects the first band. Light travels along the arrow at the selected step rate.'
+  ];
+  const fields = [
+    ['velocity','Velocity',1,127,velocity,v=>v],
+    ['rate','Step',0,127,64,v=>'1/'+Gestures.division(v)],
+    ['trail','Trail',0,127,32,v=>v>>5],
+    ['level','Level',0,127,112,v=>v],
+    ['seed','Seed',0,127,7,v=>v||'Free'],
+    ['bpm','Tempo',40,200,120,v=>v+' bpm']
+  ];
+  fields.forEach(([key,name,min,max,value,fmt]) => {
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = name;
+    const input = document.createElement('input'), output = document.createElement('output');
+    Object.assign(input,{type:'range',min,max,value,id:key});
+    const index = Gestures.controls.indexOf(key);
+    if (index >= 0) label.title = 'CC '+(20+index);
+    output.htmlFor = key;
+    output.value = fmt(value);
+    input.oninput = () => {
+      const v = +input.value;
+      output.value = fmt(v);
+      if (key === 'velocity') velocity = v;
+      else if (key === 'bpm') player.bpm = v;
+      else player.control(20+index,v);
+      info();
+    };
+    label.append(input,output);
+    $('fields').append(label);
+  });
+
+  function setDirection(degrees) {
+    player.settings.direction = degrees;
+    info();
+  }
+  $('auto').onclick = () => setDirection(player.settings.direction == null ? +$('direction').value : null);
+  $('direction').oninput = e => setDirection(+e.target.value);
+  $('degrees').onchange = e => {
+    const value = e.target.valueAsNumber;
+    if (Number.isInteger(value)) setDirection((value%360+360)%360);
+    else info();
+  };
+  function aim(e) {
+    const box = $('dial').getBoundingClientRect();
+    const x = e.clientX-box.left-box.width/2, y = e.clientY-box.top-box.height/2;
+    const degrees = Gestures.dialAngle(x,y);
+    if (degrees != null) setDirection(degrees);
+  }
+  $('dial').onpointerdown = e => {
+    if (e.button !== 0) return;
+    $('dial').setPointerCapture(e.pointerId);
+    aim(e);
+  };
+  $('dial').onpointermove = e => { if ($('dial').hasPointerCapture(e.pointerId)) aim(e); };
+  function pitch() {
+    return Gestures.pitchForCell(player.mesh,selected,player.settings);
+  }
+  function info() {
+    const m = player.mesh, s = player.settings, cell = m.byNote.get(selected);
+    $('detail').textContent = 'Cell '+selected+'   ·   Neighbours   '+(cell.neighbors.join('  ') || 'none');
+    $('title').textContent = m.name;
+    $('stats').textContent = m.cells.length+' cells   /   '+m.cells.reduce((n,c)=>n+c.neighbors.length,0)/2+' links';
+    $('cc').textContent = 'CC 20 = '+s.mode;
+    const degrees = s.direction ?? Gestures.heading(s,velocity);
+    const auto = s.direction == null;
+    $('directionCC').textContent = Gestures.directionLabel(s.direction);
+    $('heading').classList.toggle('inactive',!Gestures.directional(s.mode));
+    $('heading').title = Gestures.directional(s.mode) ? 'Clockwise from right · 0° → 90° ↓ 180° ← 270° ↑' :
+      'Direction applies to Column, Walk, Ray and Sweep';
+    $('auto').setAttribute('aria-pressed',String(auto));
+    $('direction').value = Math.round(degrees ?? 0);
+    $('degrees').value = degrees == null ? '' : Math.round(degrees);
+    $('arrow').style.display = degrees == null ? 'none' : '';
+    $('arrow').setAttribute('transform','rotate('+(degrees ?? 0)+')');
+    let hint = hints[s.mode];
+    if (s.mode === 3 && !auto) hint = 'Walk starts along the arrow, then favours that direction. Velocity sets the step count.';
+    if (s.mode === 4 && !auto) hint = 'The ray follows the arrow until blocked. Auto lets velocity steer each note again.';
+    $('hint').textContent = hint;
+    $('play').textContent = (s.mode<2?'Hold ':'Play ')+pitch();
+    const distance = Gestures.reach(velocity);
+    $('result').textContent = ['Point','Column',distance === 1 ? '1 ring' : distance+' rings max',
+      distance === 1 ? '1 step' : distance+' steps',Math.round(degrees)+'°','Sweep'][s.mode]+
+      '  ·  Note '+pitch()+'  ·  v '+velocity;
+    $('guide').textContent = editing ? (anchor === null ? 'Select the first cell of a link' :
+      'Select a neighbour to add or remove a link with '+anchor) : 'Click a cell to play · Shift-click to inspect';
+    $('edit').textContent = editing ? 'Done' : 'Edit links';
+    $('edit').setAttribute('aria-pressed',String(editing));
+    [...$('modes').children].forEach((b,i) => b.setAttribute('aria-pressed',String(s.mode === i)));
+    dirty = true;
+  }
+  Gestures.modes.forEach((mode,i) => {
+    const button = document.createElement('button');
+    button.textContent = mode;
+    button.onclick = () => { player.control(20,i); info(); };
+    $('modes').append(button);
+  });
+  function playable(element,handler) {
+    let n = null;
+    const down = e => { if (n === null) n = handler(e); };
+    const up = () => { if (n !== null) player.note(n,0,'preview'); n = null; };
+    element.onpointerdown = e => {
+      if (e.button !== 0) return;
+      element.setPointerCapture(e.pointerId);
+      down(e);
+    };
+    element.onpointerup = element.onpointercancel = element.onlostpointercapture = up;
+    element.onkeydown = e => {
+      if (['Enter',' '].includes(e.key)) { e.preventDefault(); if (!e.repeat) down(e); }
+    };
+    element.onkeyup = e => { if (['Enter',' '].includes(e.key)) up(); };
+    element.onblur = up;
+  }
+  function fire() {
+    const n = pitch();
+    player.note(n,velocity,'preview');
+    return n;
+  }
+  function select(n,e) {
+    selected = n;
+    $('status').textContent = '';
+    if (editing) {
+      if (anchor === null) anchor = n;
+      else {
+        if (n !== anchor) {
+          const layout = Mesh.serialize(player.mesh);
+          const index = layout.edges.findIndex(pair => pair.includes(n) && pair.includes(anchor));
+          if (index >= 0) layout.edges.splice(index,1);
+          else layout.edges.push([anchor,n]);
+          player.mesh = Mesh.compile(layout);
+          $('status').textContent = (index>=0?'Removed ':'Added ')+anchor+' ↔ '+n+'. Export the mesh to keep changes.';
+          remember();
+        }
+        anchor = null;
+      }
+    }
+    info();
+    return editing || e.shiftKey ? null : fire();
+  }
+
+  // An area centroid can lie outside an L-shaped or crescent-shaped cell.
+  // Place its label at an interior point with room for the digits.
+  function labelPosition(c,unit) {
+    let best = {x:c.x,y:c.y,size:0};
+    function test(x,y) {
+      if (!Mesh.contains(c,x,y)) return;
+      let r = Infinity;
+      c.points.forEach(([u,v],i,points) => {
+        const [p,q] = points[(i+1)%points.length];
+        const dx = p-u, dy = q-v;
+        const t = Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy || 1)));
+        r = Math.min(r,Math.hypot(u+t*dx-x,v+t*dy-y));
+      });
+      const size = Math.min(unit*0.24,r*(c.note>=100 ? 0.8 : 1.05));
+      if (size>best.size) best = {x,y,size};
+    }
+    test(c.x,c.y);
+    for (let i=1; i<20 && best.size<unit*0.24; i++) {
+      for (let j=1; j<20; j++) test(c.left+i*(c.right-c.left)/20,c.top+j*(c.bottom-c.top)/20);
+    }
+    return best;
+  }
+  function draw() {
+    const m = player.mesh, canvas = $('canvas');
+    const unit = Math.sqrt(m.width*m.height/m.cells.length);
+    canvas.setAttribute('viewBox',[m.minX-0.03*unit,m.minY-0.03*unit,m.width+0.06*unit,m.height+0.06*unit].join(' '));
+    canvas.replaceChildren();
+    paths = m.cells.map(c => {
+      const polygon = svg('polygon'), text = svg('text');
+      polygon.setAttribute('points',c.points.map(p=>p.join(',')).join(' '));
+      polygon.setAttribute('tabindex','0');
+      polygon.setAttribute('role','button');
+      polygon.setAttribute('aria-label','Cell '+c.note);
+      playable(polygon,e => select(c.note,e));
+      const position = labelPosition(c,unit);
+      text.setAttribute('x',position.x);
+      text.setAttribute('y',position.y);
+      text.setAttribute('font-size',position.size);
+      text.textContent = c.note;
+      canvas.append(polygon,text);
+      return {n:c.note,polygon,text};
+    });
+    info();
+  }
+  function repaint() {
+    let count = 0;
+    const neighbors = player.mesh.byNote.get(selected).neighbors;
+    for (const {n,polygon,text} of paths) {
+      const v = player.levels[n]/127;
+      if (v) count++;
+      const color = v ? 'rgb('+(80+175*v)+','+(67+149*v)+','+(44+90*v)+')' :
+        n===selected?'#89eaca':neighbors.includes(n)?'#265451':'#22323e';
+      polygon.setAttribute('fill',color);
+      text.style.fill = n===selected || v>0.42 ? '#10211f' : '#c1d3d9';
+      text.style.display = labels ? '' : 'none';
+    }
+    $('count').textContent = count+' lit   /   '+player.voices.length+' active';
+    dirty = false;
+  }
+  function loop(now) {
+    player.advance(now-last);
+    last = now;
+    if (dirty) repaint();
+    requestAnimationFrame(loop);
+  }
+  function remember() {
+    custom = Mesh.serialize(player.mesh);
+    if (!$('custom')) {
+      const option = new Option('Custom','custom');
+      option.id = 'custom';
+      $('preset').add(option);
+    }
+    $('preset').value = 'custom';
+  }
+  function load(data) {
+    const m = Mesh.compile(data);
+    player.clear();
+    player.mesh = m;
+    selected = m.byNote.has(selected) ? selected : m.cells[0].note;
+    editing = false;
+    anchor = null;
+    $('status').textContent = '';
+    draw();
+  }
+  $('preset').onchange = e => load({grid:Mesh.grid(),iris:iris(),custom}[e.target.value]);
+  $('numbers').onclick = () => {
+    labels = !labels;
+    $('numbers').setAttribute('aria-pressed',String(labels));
+    dirty = true;
+  };
+  $('edit').onclick = () => { player.clear(); editing = !editing; anchor = null; info(); };
+  $('clear').onclick = () => player.clear();
+  $('load').onclick = () => $('file').click();
+  $('file').onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      if (file.size>1048576) throw new Error('File exceeds 1 MiB');
+      load(JSON.parse(await file.text()));
+      remember();
+    } catch (error) { $('status').textContent = error.message; }
+    e.target.value = '';
+  };
+  function download(data,type,extension) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data],{type}));
+    a.download = (player.mesh.name.replace(/[^\w-]/g,'-')||'layout')+extension;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  $('export').onclick = () => download(JSON.stringify(Mesh.serialize(player.mesh)),'application/json','.mesh.json');
+  if (window.deviceTemplate) {
+    $('device').hidden = false;
+    $('device').onclick = () => download(exportDevice(window.deviceTemplate,Mesh.serialize(player.mesh),player.settings.direction),
+      'application/octet-stream','.amxd');
+  }
+  playable($('play'),fire);
+  window.addEventListener('blur',()=>player.clear());
+  if (window.initialLayout) {
+    selected = 37;
+    load(window.initialLayout);
+    remember();
+  } else draw();
+  requestAnimationFrame(loop);
+})();
+
+</script>
+</html>
