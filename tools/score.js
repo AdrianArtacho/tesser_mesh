@@ -13,21 +13,39 @@ const steps = [
   [3, [[1,37,79],[3,80,79]]]
 ];
 
-function score() {
+function score(compass = false) {
   const events = [];
   function add(tick,...bytes) { events.push({tick,bytes}); }
-  steps.forEach(([mode,notes],bar) => {
-    const start = bar*1920;
-    [mode,64,32,112,7].forEach((value,i) => {
+  function controls(start,duration,values) {
+    values.forEach((value,i) => {
       add(start,176,20+i,value);
-      add(start+1919,176,20+i,value);
+      add(start+duration-1,176,20+i,value);
     });
-    for (const [step,pitch,vel,duration=1] of notes) {
-      add(start+step*120,144,pitch,vel);
-      add(start+(step+duration)*120,128,pitch,0);
-    }
-  });
-  add(steps.length*1920,255,47,0);
+  }
+  if (compass) {
+    // Two bars per gesture, two beats per heading. Hold velocity constant
+    // so the only change within each gesture is CC 25.
+    const gestures = [[1,24],[3,65],[4,65],[5,0]];
+    gestures.forEach(([mode,pitch],i) => {
+      for (let turn=0; turn<4; turn++) {
+        const start = (i*4+turn)*960;
+        controls(start,960,[mode,96,32,112,7,turn*32]);
+        add(start+120,144,pitch,96);
+        add(start+840,128,pitch,0);
+      }
+    });
+    add(gestures.length*3840,255,47,0);
+  } else {
+    steps.forEach(([mode,notes],bar) => {
+      const start = bar*1920;
+      controls(start,1920,[mode,64,32,112,7]);
+      for (const [step,pitch,vel,duration=1] of notes) {
+        add(start+step*120,144,pitch,vel);
+        add(start+(step+duration)*120,128,pitch,0);
+      }
+    });
+    add(steps.length*1920,255,47,0);
+  }
   let previous = 0;
   const bytes = [];
   for (const {tick,bytes:message} of events.sort((a,b) => a.tick-b.tick)) {
@@ -41,5 +59,8 @@ function score() {
   header.writeUInt32BE(bytes.length,18);
   return Buffer.concat([header,Buffer.from(bytes)]);
 }
-if (require.main === module) fs.writeFileSync(path.join(__dirname,'../examples/Mesh Study.mid'),score());
+if (require.main === module) {
+  fs.writeFileSync(path.join(__dirname,'../examples/Mesh Study.mid'),score());
+  fs.writeFileSync(path.join(__dirname,'../examples/Compass.mid'),score(true));
+}
 module.exports = score;

@@ -6,11 +6,11 @@
   let labels = true, custom = null, last = performance.now(), paths = [];
   const hints = [
     'Hold a cell. Velocity controls how brightly it lights.',
-    'Hold a column. Pitch moves from left to right and velocity sets brightness.',
+    'Pitch selects a band along the arrow. Hold to light it. Velocity sets brightness.',
     'Each step spreads one edge farther. Velocity sets the maximum number of rings.',
-    'Each step visits a neighbour. Set Seed to zero for a fresh walk every time.',
-    'Velocity sets the heading clockwise from the right. The path follows connected cells.',
-    'Pitch chooses the starting column. Light travels right at the selected step rate.'
+    'Velocity sets the number of steps. Set Seed to zero for a fresh walk every time.',
+    'Velocity sets the direction clockwise from the right. The ray follows connected cells.',
+    'Pitch selects the first band. Light travels along the arrow at the selected step rate.'
   ];
   const fields = [
     ['velocity','Velocity',1,127,velocity,v=>v],
@@ -42,10 +42,31 @@
     $('fields').append(label);
   });
 
-  function xMode() { return [1,5].includes(player.settings.mode); }
+  function setDirection(degrees) {
+    player.settings.direction = degrees;
+    info();
+  }
+  $('auto').onclick = () => setDirection(player.settings.direction == null ? +$('direction').value : null);
+  $('direction').oninput = e => setDirection(+e.target.value);
+  $('degrees').onchange = e => {
+    const value = e.target.valueAsNumber;
+    if (Number.isInteger(value)) setDirection((value%360+360)%360);
+    else info();
+  };
+  function aim(e) {
+    const box = $('dial').getBoundingClientRect();
+    const x = e.clientX-box.left-box.width/2, y = e.clientY-box.top-box.height/2;
+    const degrees = Gestures.dialAngle(x,y);
+    if (degrees != null) setDirection(degrees);
+  }
+  $('dial').onpointerdown = e => {
+    if (e.button !== 0) return;
+    $('dial').setPointerCapture(e.pointerId);
+    aim(e);
+  };
+  $('dial').onpointermove = e => { if ($('dial').hasPointerCapture(e.pointerId)) aim(e); };
   function pitch() {
-    const m = player.mesh;
-    return xMode() ? Math.floor((m.byNote.get(selected).band+0.5)*128/m.bands.length) : selected;
+    return Gestures.pitchForCell(player.mesh,selected,player.settings);
   }
   function info() {
     const m = player.mesh, s = player.settings, cell = m.byNote.get(selected);
@@ -53,11 +74,25 @@
     $('title').textContent = m.name;
     $('stats').textContent = m.cells.length+' cells   /   '+m.cells.reduce((n,c)=>n+c.neighbors.length,0)/2+' links';
     $('cc').textContent = 'CC 20 = '+s.mode;
-    $('hint').textContent = hints[s.mode];
+    const degrees = s.direction ?? Gestures.heading(s,velocity);
+    const auto = s.direction == null;
+    $('directionCC').textContent = Gestures.directionLabel(s.direction);
+    $('heading').classList.toggle('inactive',!Gestures.directional(s.mode));
+    $('heading').title = Gestures.directional(s.mode) ? 'Clockwise from right · 0° → 90° ↓ 180° ← 270° ↑' :
+      'Direction applies to Column, Walk, Ray and Sweep';
+    $('auto').setAttribute('aria-pressed',String(auto));
+    $('direction').value = Math.round(degrees ?? 0);
+    $('degrees').value = degrees == null ? '' : Math.round(degrees);
+    $('arrow').style.display = degrees == null ? 'none' : '';
+    $('arrow').setAttribute('transform','rotate('+(degrees ?? 0)+')');
+    let hint = hints[s.mode];
+    if (s.mode === 3 && !auto) hint = 'Walk starts along the arrow, then favours that direction. Velocity sets the step count.';
+    if (s.mode === 4 && !auto) hint = 'The ray follows the arrow until blocked. Auto lets velocity steer each note again.';
+    $('hint').textContent = hint;
     $('play').textContent = (s.mode<2?'Hold ':'Play ')+pitch();
     const distance = Gestures.reach(velocity);
     $('result').textContent = ['Point','Column',distance === 1 ? '1 ring' : distance+' rings max',
-      distance === 1 ? '1 step' : distance+' steps',Math.round(Gestures.angle(velocity))+'°','Sweep'][s.mode]+
+      distance === 1 ? '1 step' : distance+' steps',Math.round(degrees)+'°','Sweep'][s.mode]+
       '  ·  Note '+pitch()+'  ·  v '+velocity;
     $('guide').textContent = editing ? (anchor === null ? 'Select the first cell of a link' :
       'Select a neighbour to add or remove a link with '+anchor) : 'Click a cell to play · Shift-click to inspect';
@@ -228,7 +263,7 @@
   $('export').onclick = () => download(JSON.stringify(Mesh.serialize(player.mesh)),'application/json','.mesh.json');
   if (window.deviceTemplate) {
     $('device').hidden = false;
-    $('device').onclick = () => download(exportDevice(window.deviceTemplate,Mesh.serialize(player.mesh)),
+    $('device').onclick = () => download(exportDevice(window.deviceTemplate,Mesh.serialize(player.mesh),player.settings.direction),
       'application/octet-stream','.amxd');
   }
   playable($('play'),fire);

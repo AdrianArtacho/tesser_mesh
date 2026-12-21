@@ -11,7 +11,8 @@ const player = new Gestures.Player(Mesh.compile(factory), (n,v) => {
   mgraphics.redraw();
 });
 let clockTime = Date.now(), previousPlay = 0, velocity = 96;
-let hover = null, pressed = null, dragField = null, report = '', lastInput = '';
+let hover = null, pressed = null, dragField = null, report = '', lastInput = '', lastVelocity = null;
+let aiming = null, overDial = false;
 let stored = '', edited = {...player.settings};
 
 function bang() {
@@ -32,6 +33,7 @@ function blackout() {
   player.clear();
   pressed = null;
   lastInput = '';
+  lastVelocity = null;
   mgraphics.redraw();
 }
 function note(pitch,vel) {
@@ -42,6 +44,7 @@ function triggerNote(pitch,vel,source) {
   if (vel) {
     const s = player.settings;
     const valid = [1,5].includes(s.mode) || player.mesh.byNote.has(pitch);
+    lastVelocity = valid ? vel : null;
     lastInput = valid ? 'Note ' + pitch + '   /   v ' + vel : 'Unmapped ' + pitch;
     report = '';
   }
@@ -79,8 +82,8 @@ function recall(version,...chunks) {
     stored = key;
     player.mesh = mesh;
     hover = null;
-    player.settings = {...state.settings};
-    edited = {...state.settings};
+    player.settings = {...Gestures.defaults,...state.settings};
+    edited = {...player.settings};
     velocity = state.velocity;
     report = '';
     mgraphics.redraw();
@@ -119,9 +122,10 @@ const ink = [0.055,0.082,0.106], panel = [0.135,0.18,0.218], textColor = [0.92,0
 const mint = [0.46,0.89,0.76], quiet = [0.61,0.69,0.74], warm = [1,0.79,0.39];
 const fields = ['rate','trail','level','seed','velocity'];
 const fieldNames = ['Step  21','Trail  22','Level  23','Seed  24','Test vel'];
-const hints = ['Hold a note to light its cell','Hold a pitch from left to right',
+const hints = ['Hold a note to light its cell','Pitch selects the band to hold',
   'Velocity sets the number of rings','Velocity sets the number of steps',
-  'Velocity sets the angle clockwise','Pitch sets the first column'];
+  'Velocity sets the angle clockwise','Pitch selects the starting band'];
+const dial = {x:556,y:116,r:16};
 function rect(x,y,w,h,color) {
   g.set_source_rgba(...color,1);
   g.rectangle(x,y,w,h);
@@ -137,6 +141,34 @@ function label(str,x,y,size,color,center) {
 function transform() {
   const m = player.mesh, scale = Math.min(196/m.width,151/m.height);
   return {scale, x:106-(m.minX+m.width/2)*scale, y:84-(m.minY+m.height/2)*scale};
+}
+function compass(s) {
+  const {x,y,r} = dial;
+  const active = Gestures.directional(s.mode);
+  const degrees = s.direction ?? Gestures.heading(s,lastVelocity ?? velocity);
+  const color = active ? mint : quiet;
+  rect(520,80,72,76,panel);
+  label('Direction 25',x,92,10,active ? textColor : quiet,true);
+  g.set_source_rgba(...quiet,1);
+  g.set_line_width(1);
+  g.arc(x,y,r,0,2*Math.PI);
+  g.stroke();
+  for (const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]]) {
+    rect(x+a*r-1,y+b*r-1,2,2,quiet);
+  }
+  if (degrees != null) {
+    const rad = degrees*Math.PI/180, dx = Math.cos(rad), dy = Math.sin(rad);
+    g.set_source_rgba(...color,1);
+    g.set_line_width(2);
+    g.move_to(x-8*dx,y-8*dy);
+    g.line_to(x+11*dx,y+11*dy);
+    g.stroke();
+    g.move_to(x+5*dx+5*dy,y+5*dy-5*dx);
+    g.line_to(x+11*dx,y+11*dy);
+    g.line_to(x+5*dx-5*dy,y+5*dy+5*dx);
+    g.stroke();
+  }
+  label(degrees == null ? '—' : Math.round(degrees)+'°',x,149,12,color,true);
 }
 function paint() {
   rect(0,0,600,169,ink);
@@ -164,24 +196,28 @@ function paint() {
     rect(x,31,60,23,i === s.mode ? mint : panel);
     label(mode,x+30,46,11,i === s.mode ? ink : textColor,true);
   });
-  const info = hovered ? 'Cell '+hover+'   /   '+hovered.neighbors.length+' neighbours' : hints[s.mode];
-  label(report || info,216,70,10.5,report ? warm : quiet);
+  const hint = s.mode === 4 && s.direction != null ? 'Ray follows Direction' : hints[s.mode];
+  const info = overDial || aiming ? Gestures.directionLabel(s.direction)+'   ·   Shift-drag for 1°' :
+    hovered ? 'Cell '+hover+'   /   '+hovered.neighbors.length+' neighbours' : hint;
+  label(report || 'CC 20 = '+s.mode+'   ·   '+info,216,70,10.5,report ? warm : quiet);
   if (!report) label(lastInput,532,70,10.5,warm,true);
   const values = ['1/'+Gestures.division(s.rate),s.trail>>5,s.level,s.seed || 'Free',velocity];
   fields.forEach((key,i) => {
-    const x = 216+i*76;
-    rect(x,80,72,37,panel);
-    label(fieldNames[i],x+36,93,10,quiet,true);
-    label(values[i],x+36,109,13,textColor,true);
-    rect(x,115,72*(i===4 ? velocity : s[key])/127,2,mint);
+    const x = 216+i*60;
+    rect(x,80,56,37,panel);
+    label(fieldNames[i],x+28,93,10,quiet,true);
+    label(values[i],x+28,109,13,textColor,true);
+    rect(x,115,56*(i===4 ? velocity : s[key])/127,2,mint);
   });
   rect(216,130,89,26,panel);
   rect(310,130,68,26,panel);
-  rect(507,130,85,26,panel);
+  rect(383,130,72,26,panel);
+  rect(460,130,56,26,s.direction == null ? mint : panel);
   label('Import JSON',260,147,11,textColor,true);
   label('Grid 8×8',344,147,11,textColor,true);
-  label('Mode   CC 20 = '+s.mode,442,147,10,quiet,true);
-  label('Blackout',550,147,11,warm,true);
+  label('Blackout',419,147,11,warm,true);
+  label('Auto dir',488,147,11,s.direction == null ? ink : textColor,true);
+  compass(s);
 }
 function cellAt(x,y) {
   const t = transform();
@@ -190,39 +226,63 @@ function cellAt(x,y) {
 }
 function onidle(x,y) {
   const value = x<210 ? cellAt(x,y) : null;
-  if (hover !== value) { hover = value; mgraphics.redraw(); }
+  const over = x>=520 && x<592 && y>=80 && y<=156;
+  if (hover !== value || overDial !== over) {
+    hover = value;
+    overDial = over;
+    mgraphics.redraw();
+  }
 }
 function onidleout() {
   hover = null;
+  overDial = false;
   mgraphics.redraw();
 }
-function onclick(x,y) {
+function onclick(x,y,button,cmd,shift) {
   if (x<210) {
     const c = player.mesh.byNote.get(cellAt(x,y));
     if (!c) return;
-    pressed = [1,5].includes(player.settings.mode) ?
-      Math.floor(128*(c.band+0.5)/player.mesh.bands.length) : c.note;
+    pressed = Gestures.pitchForCell(player.mesh,c.note,player.settings);
     triggerNote(pressed,velocity,'mouse');
   } else if (x>=216 && x<593 && y>=31 && y<54) {
     edited.mode = player.settings.mode = Math.floor((x-216)/63);
     publish(packState(player.mesh));
-  } else if (x>=216 && x<593 && y>=80 && y<118) {
-    dragField = Math.floor((x-216)/76);
+  } else if (x>=520 && x<592 && y>=80 && y<=156) {
+    aiming = {y,shift,start:Math.round(player.settings.direction ??
+      Gestures.heading(player.settings,lastVelocity ?? velocity) ?? 0)};
+    aim(x,y);
+  } else if (x>=216 && x<516 && y>=80 && y<118) {
+    dragField = Math.floor((x-216)/60);
     adjust(x);
   } else if (y>=130 && y<=156) {
     if (x>=216 && x<=305) outlet(2,'bang');
     if (x>=310 && x<=378) install(Mesh.grid());
-    if (x>=507 && x<=592) blackout();
+    if (x>=383 && x<=455) blackout();
+    if (x>=460 && x<516) {
+      edited.direction = player.settings.direction = null;
+      publish(packState(player.mesh));
+    }
   }
   mgraphics.redraw();
 }
+function aim(x,y) {
+  const degrees = aiming.shift ? (Math.round(aiming.start+aiming.y-y)%360+360)%360 :
+    Gestures.dialAngle(x-dial.x,y-dial.y);
+  if (degrees == null) return;
+  edited.direction = player.settings.direction = degrees;
+  mgraphics.redraw();
+}
 function adjust(x) {
-  const value = Math.max(0,Math.min(127,Math.round((x-216-dragField*76)*127/71)));
-  if (dragField === 4) velocity = Math.max(1,value);
+  const value = Math.max(0,Math.min(127,Math.round((x-216-dragField*60)*127/55)));
+  if (dragField === 4) { velocity = Math.max(1,value); lastVelocity = null; }
   else edited[fields[dragField]] = player.settings[fields[dragField]] = value;
   mgraphics.redraw();
 }
 function ondrag(x,y,button) {
+  if (aiming) {
+    if (button) aim(x,y);
+    else { aiming = null; publish(packState(player.mesh)); }
+  }
   if (dragField !== null) {
     if (button) adjust(x);
     else { dragField = null; publish(packState(player.mesh)); }

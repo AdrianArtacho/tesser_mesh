@@ -133,11 +133,34 @@ const Mesh = (() => {
       cells: mesh.cells.map(({note,points}) => ({note,points})), edges};
   }
 
-  function bandAt(mesh,pitch) {
-    const pos = Math.min(mesh.bands.length-1, Math.floor(pitch*mesh.bands.length/128));
-    for (let d=0; d<mesh.bands.length; d++) {
-      if (mesh.bands[pos-d]?.length) return pos-d;
-      if (mesh.bands[pos+d]?.length) return pos+d;
+  // Project centres along the direction of travel. Use the same partition
+  // for opposite headings so a 180° turn reverses even the boundary ties.
+  function bandsAlong(mesh,degrees) {
+    if (!degrees) return mesh.bands;
+    if (degrees >= 180) return bandsAlong(mesh,degrees-180).slice().reverse();
+    const rad = degrees*Math.PI/180;
+    const dx = degrees === 90 ? 0 : Math.cos(rad), dy = Math.sin(rad);
+    const columns = mesh.bands.length;
+    const rows = Math.max(1,Math.round(columns*mesh.height/mesh.width));
+    // At 45° an N × M grid has N + M − 1 distinct diagonals.
+    const span = Math.abs(dx)*(columns-1) + dy*(rows-1);
+    const count = Math.min(128,1+Math.round(span/Math.max(Math.abs(dx),dy)));
+    const bands = Array.from({length:count},()=>[]);
+    const width = Math.abs(dx)*mesh.width + dy*mesh.height;
+    const startX = mesh.minX + (dx < 0 ? mesh.width : 0);
+    for (const c of mesh.cells) {
+      const position = ((c.x-startX)*dx + (c.y-mesh.minY)*dy)/width;
+      const index = Math.max(0,Math.min(count-1,Math.floor(position*count)));
+      bands[index].push(c.note);
+    }
+    return bands;
+  }
+
+  function bandAt(mesh,pitch,bands = mesh.bands) {
+    const pos = Math.min(bands.length-1,Math.floor(pitch*bands.length/128));
+    for (let d=0; d<bands.length; d++) {
+      if (bands[pos-d]?.length) return pos-d;
+      if (bands[pos+d]?.length) return pos+d;
     }
   }
 
@@ -151,6 +174,6 @@ const Mesh = (() => {
     return inside;
   }
 
-  return {grid,compile,serialize,bandAt,contains};
+  return {grid,compile,serialize,bandsAlong,bandAt,contains};
 })();
 if (typeof module !== 'undefined') module.exports = Mesh;

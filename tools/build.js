@@ -90,10 +90,23 @@ function device() {
 function amxd(patch,layout) {
   return Buffer.from(exportDevice(patch,layout));
 }
+// Keep the embedded script in the editable Max project in sync, preserving
+// Max's own formatting, patch cords and project settings.
+function syncProject(patch) {
+  const file = path.join(__dirname,'../tesser_mesh/patchers/tesser_mesh.maxpat');
+  const original = fs.readFileSync(file,'utf8');
+  const script = p => p.patcher.boxes.find(({box})=>box.id==='screen').box.textfile.text;
+  const previous = JSON.stringify(script(JSON.parse(original)));
+  if (!original.includes(previous)) throw new Error('Cannot locate embedded screen script');
+  const updated = original.replace(previous,()=>JSON.stringify(script(patch)));
+  if (original !== updated) fs.writeFileSync(file,updated);
+}
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (!args.length) {
-    fs.writeFileSync(path.join(__dirname,'../tesser_mesh.amxd'),amxd(device()));
+    const patch = device();
+    syncProject(patch);
+    fs.writeFileSync(path.join(__dirname,'../tesser_mesh.amxd'),amxd(patch));
   } else {
     if (args.length !== 2 || !args[1].endsWith('.amxd')) {
       throw new Error('Usage: node tools/build.js [layout.json new-device.amxd]');

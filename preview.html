@@ -35,6 +35,14 @@ text{pointer-events:none;text-anchor:middle;dominant-baseline:central;font-famil
 fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .field{display:grid;grid-template-columns:90px 1fr 58px;align-items:center;gap:8px}
 input[type=range]{accent-color:var(--mint);margin:0;width:100%;cursor:pointer}
+#heading{display:grid;gap:7px}
+#heading.inactive{opacity:.65}
+#heading small{margin-left:6px}
+#auto{font-size:12px;padding:4px 10px}
+.compass{display:grid;grid-template-columns:42px minmax(0,1fr) 68px;gap:12px;align-items:center}
+#dial{width:42px;height:42px;cursor:crosshair;touch-action:none;user-select:none;color:var(--mint)}
+#anglebox{display:flex;align-items:center;justify-content:center;gap:1px;color:var(--lit);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 3px}
+#degrees{font:inherit;text-align:right;background:none;color:inherit;border:0;width:44px;padding:0}
 output{color:var(--lit);text-align:right}
 .action{margin-top:auto;display:flex;gap:8px}
 .action button:first-child{flex:1}
@@ -69,6 +77,20 @@ footer{padding:16px 0}
     <div id="modes"></div>
     <p id="hint"></p>
     <hr>
+    <div id="heading">
+      <div class="between"><label for="direction">Direction <small id="directionCC">CC 25</small></label>
+        <button id="auto" aria-pressed="true" title="Use each gesture’s original direction">Auto</button></div>
+      <div class="compass">
+        <svg id="dial" viewBox="-21 -21 42 42" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle r="18" stroke="#607983"/>
+          <path d="M-20 0h4 M16 0h4 M0 -20v4 M0 16v4"/>
+          <path id="arrow" d="M-10 0H11 M5 -6L11 0L5 6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <input type="range" min="0" max="359" value="0" id="direction" list="angles">
+        <datalist id="angles"><option value="0"><option value="90"><option value="180"><option value="270"></datalist>
+        <label id="anglebox" class="mono"><input id="degrees" aria-label="Direction in degrees" type="number" min="0" max="359" placeholder="—">°</label>
+      </div>
+    </div>
     <fieldset id="fields" aria-label="Gesture settings"></fieldset>
     <div id="result" class="mono"></div>
     <div class="action"><button id="play" class="main">Play</button><button id="clear">Blackout</button></div>
